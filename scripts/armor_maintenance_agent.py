@@ -724,6 +724,9 @@ def stage_server(job: Job, release_folder: Path) -> None:
         data_dir = Path(scratch) / "data"
         data_dir.mkdir()
         log_path = Path(scratch) / "staging.log"
+        # The log is made, and held open, BEFORE the folder is opened to the account of the server: a folder anybody can write to must not let another account put a link where this program,
+        # which runs as root, is about to write (and it is read back through the same handle, never by name).
+        log_fd = os.open(log_path, os.O_RDWR | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600)
         extra: dict[str, object] = {}
         if hasattr(os, "geteuid") and os.geteuid() == 0:
             extra["user"] = "armor"                                          # the same account the real server runs as, never root
@@ -732,10 +735,10 @@ def stage_server(job: Job, release_folder: Path) -> None:
             os.chmod(log_path.parent, 0o777)
         job.say(f"trying the new server on 127.0.0.1:{port} before switching (up to {int(wait)} s)")
         try:
-            with log_path.open("wb") as log:
-                process = subprocess.Popen([NODE_BINARY, str(release_folder / "server" / "dist" / "server.mjs")], cwd=release_folder / "server", env=staging_environment(data_dir, port),
-                                           stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, **extra)  # type: ignore[call-overload]
+            process = subprocess.Popen([NODE_BINARY, str(release_folder / "server" / "dist" / "server.mjs")], cwd=release_folder / "server", env=staging_environment(data_dir, port),
+                                       stdout=log_fd, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, **extra)  # type: ignore[call-overload]
         except OSError as error:
+            os.close(log_fd)
             job.say(f"the new server could not be started: {error.strerror or type(error).__name__}")
             raise Refused(500, "staging_failed") from error
         ok = False
@@ -758,11 +761,16 @@ def stage_server(job: Job, release_folder: Path) -> None:
                     process.kill()
                     process.wait(timeout=10)
         if not ok:
-            tail = [line for line in log_path.read_text(encoding="utf-8", errors="replace").splitlines() if line.strip()][-3:]
+            size = os.fstat(log_fd).st_size
+            os.lseek(log_fd, max(0, size - 16384), os.SEEK_SET)
+            written = os.read(log_fd, 16384).decode("utf-8", errors="replace")
+            tail = [line for line in written.splitlines() if line.strip()][-3:]
             for line in tail:
                 job.say("server: " + line[:200])
             job.say("the new server did not answer: the running one stays, nothing was switched")
+            os.close(log_fd)
             raise Refused(500, "staging_failed")
+        os.close(log_fd)
     job.step("stage", "done")
 
 
