@@ -235,12 +235,11 @@ class AgentTest(unittest.TestCase):
         self.assertNotIn("secret-one", json.dumps(data))
 
     def test_an_unknown_file_is_not_found_and_a_stamp_that_is_not_a_number_is_a_change(self) -> None:
-        self.assertEqual(self.call("PUT", "/v1/files/passwd", {"content": "x=1
-"}), (404, {"error": "unknown_file"}))
+        self.assertEqual(self.call("PUT", "/v1/files/passwd", {"content": "x=1\n"}), (404, {"error": "unknown_file"}))
         env = self.prefix / "etc/armor.env"
         before = env.read_text(encoding="utf-8")
         connection = UnixConnection(self.sock)
-        connection.request("PUT", "/v1/files/server.env", '{"content": "ARMOR_PORT=7\n", "expect_mtime": NaN}', {"Content-Type": "application/json", "X-Armor-Admin-Token": TOKEN})
+        connection.request("PUT", "/v1/files/server.env", '{"content": "ARMOR_PORT=7\\n", "expect_mtime": NaN}', {"Content-Type": "application/json", "X-Armor-Admin-Token": TOKEN})
         response = connection.getresponse()
         self.assertEqual((response.status, json.loads(response.read())), (409, {"error": "file_changed"}))
         connection.close()
@@ -253,8 +252,7 @@ class AgentTest(unittest.TestCase):
             seen: list[int] = []
             real_chmod = os.chmod
             with mock.patch.object(os, "chmod", lambda path, mode, *a, **k: (seen.append(stat.S_IMODE(os.stat(path).st_mode)) if ".bak-" in str(path) else None, real_chmod(path, mode, *a, **k))[1]):
-                self.agent.write_file("reach.txt", "http://c.example:1=http://c.example:2
-", None)
+                self.agent.write_file("reach.txt", "http://c.example:1=http://c.example:2\n", None)
             self.assertEqual(seen, [0o600], "the copy was already private when its mode was set")
         finally:
             os.umask(old_umask)
