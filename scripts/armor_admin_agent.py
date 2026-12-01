@@ -358,13 +358,16 @@ def write_file(file_id: str, content: str, expect_mtime: float | None) -> dict[s
             raise Refused(422, f"masked_value_without_original:{given['missing']}")
         content = given["content"]
     check_content(fmt, content)
-    if existing and expect_mtime is not None and abs(path.stat().st_mtime - expect_mtime) > 0.5:
+    if existing and expect_mtime is not None and not abs(path.stat().st_mtime - expect_mtime) <= 0.5:   # written so that a number that is not one (NaN) counts as a change
         raise Refused(409, "file_changed")      # somebody else wrote it since it was read
     path.parent.mkdir(parents=True, exist_ok=True)
     if existing:
         stamp = time.strftime("%Y%m%d-%H%M%S")
         backup = path.with_name(f"{path.name}.bak-{stamp}")
-        backup.write_bytes(path.read_bytes())
+        # Private from the first byte: the copy of a file with secrets is never readable by others, not even for the moment between writing and changing its mode.
+        descriptor = os.open(backup, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(descriptor, "wb") as stream:
+            stream.write(path.read_bytes())
         os.chmod(backup, 0o600)
         old = sorted(path.parent.glob(f"{path.name}.bak-*"))
         for stale in old[:-KEEP_BACKUPS]:
@@ -744,6 +747,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             elif method == "GET" and len(parts) == 2 and parts[0] == "files":
                 self.reply(200, read_file(parts[1]))
             elif method == "PUT" and len(parts) == 2 and parts[0] == "files":
+                file_path(parts[1])   # an unknown file is a 404 before anything else
                 if is_sensitive_file(parts[1]):
                     require_sensitive(sensitive_given)
                 if FILES[parts[1]][1] == "acl" or (FILES[parts[1]][1] == "conf" and Sensitive.conf):

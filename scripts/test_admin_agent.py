@@ -234,6 +234,31 @@ class AgentTest(unittest.TestCase):
         self.assertTrue(all("content" not in item for item in data["files"]))
         self.assertNotIn("secret-one", json.dumps(data))
 
+    def test_an_unknown_file_is_not_found_and_a_stamp_that_is_not_a_number_is_a_change(self) -> None:
+        self.assertEqual(self.call("PUT", "/v1/files/passwd", {"content": "x=1
+"}), (404, {"error": "unknown_file"}))
+        env = self.prefix / "etc/armor.env"
+        before = env.read_text(encoding="utf-8")
+        connection = UnixConnection(self.sock)
+        connection.request("PUT", "/v1/files/server.env", '{"content": "ARMOR_PORT=7\n", "expect_mtime": NaN}', {"Content-Type": "application/json", "X-Armor-Admin-Token": TOKEN})
+        response = connection.getresponse()
+        self.assertEqual((response.status, json.loads(response.read())), (409, {"error": "file_changed"}))
+        connection.close()
+        self.assertEqual(env.read_text(encoding="utf-8"), before)
+        env.write_text(before, encoding="utf-8")
+
+    def test_the_copy_of_a_file_is_private_from_its_first_byte(self) -> None:
+        old_umask = os.umask(0o000)         # the worst case: a machine whose default would leave the copy open to everybody
+        try:
+            seen: list[int] = []
+            real_chmod = os.chmod
+            with mock.patch.object(os, "chmod", lambda path, mode, *a, **k: (seen.append(stat.S_IMODE(os.stat(path).st_mode)) if ".bak-" in str(path) else None, real_chmod(path, mode, *a, **k))[1]):
+                self.agent.write_file("reach.txt", "http://c.example:1=http://c.example:2
+", None)
+            self.assertEqual(seen, [0o600], "the copy was already private when its mode was set")
+        finally:
+            os.umask(old_umask)
+
     def test_only_the_newest_copies_of_a_file_are_kept_and_they_are_private(self) -> None:
         path = self.prefix / "etc/armor.reach"
         path.write_text("http://a.example:1=http://a.example:2\n", encoding="utf-8")
