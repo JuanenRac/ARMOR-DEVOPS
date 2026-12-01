@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The list of addresses the console is opened from (`reach.txt`) is a sensitive file of the administration helper:** with `ARMOR_ADMIN_SENSITIVE=second_token` it is only written with the second secret, and with `read_only` never from a request, like the `.env` files and the broker rules. Behaviour change for installations that already use `second_token`: saving this file from Studio now asks for the second secret too. With the default (`open`) nothing changes.
+
 - **The trial run of a new server before an update writes its log through a handle made first:** the folder of the trial is opened to the account of the server, and the log is now created exclusively and held open before that, then read back through the same handle, so a link put there by another account is not followed by the maintenance service.
 
 - **The administration helper keeps its file copies private from the first byte and answers an unknown file with 404:** the copy of a file with secrets was made with the default mode of the machine and restricted a moment later; a save of a file that does not exist answered 500; a stamp of the last read that is not a number now counts as a change instead of skipping the check.

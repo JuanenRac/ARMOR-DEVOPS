@@ -251,7 +251,12 @@ class AgentTest(unittest.TestCase):
         try:
             seen: list[int] = []
             real_chmod = os.chmod
-            with mock.patch.object(os, "chmod", lambda path, mode, *a, **k: (seen.append(stat.S_IMODE(os.stat(path).st_mode)) if ".bak-" in str(path) else None, real_chmod(path, mode, *a, **k))[1]):
+            def spy_chmod(path, mode, *a, **k):  # type: ignore[no-untyped-def]
+                if ".bak-" in str(path):
+                    seen.append(stat.S_IMODE(os.stat(path).st_mode))
+                return real_chmod(path, mode, *a, **k)
+
+            with mock.patch.object(os, "chmod", spy_chmod):
                 self.agent.write_file("reach.txt", "http://c.example:1=http://c.example:2\n", None)
             self.assertEqual(seen, [0o600], "the copy was already private when its mode was set")
         finally:
@@ -381,7 +386,8 @@ class AgentTest(unittest.TestCase):
         self.assertEqual(self.call("POST", "/v1/mqtt/accounts", {"role": "node", "name": "north-2"})[1], {"error": "sensitive_token_required"})
         self.assertEqual(self.call("DELETE", "/v1/mqtt/accounts/field-node-north-1")[1], {"error": "sensitive_token_required"})
         self.assertEqual(self.call("PUT", "/v1/files/server.env", {"content": "ARMOR_PORT=18080\n"}, extra={"X-Armor-Admin-Sensitive-Token": second})[0], 200)
-        self.assertEqual(self.call("PUT", "/v1/files/reach.txt", {"content": ""})[0], 200)       # not sensitive
+        self.assertEqual(self.call("PUT", "/v1/files/reach.txt", {"content": ""}, extra={"X-Armor-Admin-Sensitive-Token": second})[0], 200)   # the addresses of the console are sensitive too
+        self.assertIn("reach.txt", self.call("GET", "/v1/status")[1]["sensitive_writes"]["files"])
         self.assertEqual(self.call("GET", "/v1/files/server.env")[0], 200)                       # reading is not locked
 
     def test_read_only_refuses_every_sensitive_write_even_with_a_secret(self) -> None:

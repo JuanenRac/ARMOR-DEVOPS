@@ -78,14 +78,14 @@ FILES: dict[str, tuple[str, str, tuple[str, ...], str]] = {
     "mosquitto.acl": ("etc/mosquitto/acl", "acl", ("mosquitto",), "MQTT broker: who may read and write which topic"),
 }
 SECRET_KEY = re.compile(r"(PASSWORD|SECRET|TOKEN|KEY|PASS)", re.IGNORECASE)
-# What a compromised server must not be able to rewrite on its own: the broker rules and the .env files (and, because it edits the rules, the broker accounts).
+# What a compromised server must not be able to rewrite on its own: the broker rules, the .env files and the list of addresses the console is opened from (reach.txt) (and, because it edits the rules, the broker accounts).
 SENSITIVE_MODES = ("open", "second_token", "read_only")
 SENSITIVE_HEADER = "X-Armor-Admin-Sensitive-Token"
 MIN_TOKEN_LENGTH = 24
 
 
 def is_sensitive_file(file_id: str) -> bool:
-    return file_id in FILES and (FILES[file_id][1] in ("env", "acl") or (FILES[file_id][1] == "conf" and Sensitive.conf))
+    return file_id in FILES and (FILES[file_id][1] in ("env", "acl", "reach") or (FILES[file_id][1] == "conf" and Sensitive.conf))
 
 
 class Sensitive:
