@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **A one-time code written with digits of another alphabet is refused instead of raising:** the helpers of the machine checked the code with `isdigit()`, which accepts digits such as the full-width or Arabic-Indic ones, and the comparison then raised an error that ended as an internal error; the code, the update interval and the list of allowed users now accept only ASCII digits.
+- **Tests for the administration helpers and the converters:** every way a password file or an ACL file can be wrong for the broker converter and the check that the converted file allows exactly what the ACL allowed; the settings of the local certificate authority, the addresses and names it refuses and what each command says without an authority; the administration helper's limits, locks, relays, certificate orders and start-up checks; and the maintenance helper's odd settings, answers of GitHub, downloads over the limit, checksums, links and pruning.
 - **Tests for the installation doctor when what it reads is missing, too big or odd:** a table of ports that cannot be read, an env file over the limit, comments and quotes in an env file, a broker configuration with no listener or on another port, a disk that cannot be measured or is nearly full, an access list that cannot be compared, and the call to the server. No behaviour changes.
 
 ## [0.8.0.0] - Private administration files, sensitive console address list, signature check cases

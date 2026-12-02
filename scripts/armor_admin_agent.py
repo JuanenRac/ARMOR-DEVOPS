@@ -523,7 +523,7 @@ def totp_code(secret_base32: str, counter: int, digits: int = 6) -> str:
 
 def totp_accepts(secret_base32: str, code: str, now: float | None = None) -> bool:
     """Whether `code` is the code of the current step or one next to it and has not been used. A good code is spent."""
-    if not (isinstance(code, str) and len(code) == 6 and code.isdigit()):
+    if not (isinstance(code, str) and len(code) == 6 and code.isascii() and code.isdigit()):
         return False
     counter = int((time.time() if now is None else now) // TOTP_STEP_S)
     with _totp_lock:
