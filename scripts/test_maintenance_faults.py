@@ -189,5 +189,65 @@ class WhatGoesWrong(Harness):
         self.agent.prune_old(Path(self.tmp.name) / "no-such-folder", prefix="r")
 
 
+class FakeSocketServer:
+    """Stands in for the server of the socket: it makes the socket file, returns from serve_forever at once and remembers that it was closed."""
+
+    made: list["FakeSocketServer"] = []
+
+    def __init__(self, path: str, handler: Any) -> None:
+        self.path, self.handler, self.closed = path, handler, False
+        Path(path).touch()
+        FakeSocketServer.made.append(self)
+
+    def serve_forever(self) -> None:
+        return
+
+    def server_close(self) -> None:
+        self.closed = True
+
+
+class ServeFunction(Harness):
+    def setUp(self) -> None:
+        FakeSocketServer.made.clear()
+        self.folder = Path(self.tmp.name) / "serve"
+        self.folder.mkdir(exist_ok=True)
+        self.socket_path = str(self.folder / "sub" / "agent.sock")
+
+    def serve(self, group: str | None = None) -> str:
+        out = io.StringIO()
+        with mock.patch.object(self.agent, "UnixServer", FakeSocketServer), mock.patch.object(self.agent, "auto_provision") as provision, mock.patch.object(self.agent, "auto_loop"), \
+                contextlib.redirect_stdout(out):
+            self.agent.serve(self.socket_path, "m" * 24, group)
+        provision.assert_called_once()
+        return out.getvalue()
+
+    def test_the_socket_is_made_announced_and_removed_when_the_server_ends(self) -> None:
+        said = self.serve()
+        self.assertIn(f"listening on {self.socket_path}", said)
+        self.assertEqual(self.agent.Handler.token, "m" * 24)
+        self.assertTrue(FakeSocketServer.made[0].closed)
+        self.assertFalse(Path(self.socket_path).exists(), "the socket file is removed at the end")
+
+    def test_a_socket_file_left_by_an_earlier_run_is_replaced(self) -> None:
+        Path(self.socket_path).parent.mkdir(parents=True, exist_ok=True)
+        Path(self.socket_path).write_text("left over", encoding="utf-8")
+        self.serve()
+        self.assertEqual(len(FakeSocketServer.made), 1)
+
+    def test_a_group_is_given_the_socket_and_an_unknown_group_stops_the_start(self) -> None:
+        import grp
+
+        class Found:
+            gr_gid = 4242
+
+        with mock.patch.object(grp, "getgrnam", return_value=Found()), mock.patch.object(os, "chown") as chown:
+            self.serve("armor")
+        chown.assert_called_once_with(self.socket_path, 0, 4242)
+        with mock.patch.object(grp, "getgrnam", side_effect=KeyError("no such group")), mock.patch.object(os, "chown"):
+            with self.assertRaises(KeyError):
+                self.serve("nogroup")
+        self.assertTrue(FakeSocketServer.made[-1].path == self.socket_path)
+
+
 if __name__ == "__main__":
     unittest.main()
