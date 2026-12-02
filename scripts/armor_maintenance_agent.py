@@ -1797,7 +1797,7 @@ def updater_workspace() -> Path:
 
 def updater_interval() -> float:
     text = os.environ.get("ARMOR_MAINT_UPDATER_MIN_INTERVAL_S", "")
-    return float(min(86400, max(0, int(text)))) if text.isdigit() else float(UPDATER_MIN_INTERVAL_DEFAULT)
+    return float(min(86400, max(0, int(text)))) if text.isascii() and text.isdigit() else float(UPDATER_MIN_INTERVAL_DEFAULT)
 
 
 def updater_environment() -> dict[str, str]:
@@ -2018,7 +2018,7 @@ def peer_uids() -> list[int] | None:
     text = os.environ.get("ARMOR_MAINT_PEER_UIDS", "").strip()
     if not text:
         return None
-    return [int(item) for item in text.split(",") if item.strip().isdigit()]
+    return [int(item) for item in text.split(",") if item.strip().isascii() and item.strip().isdigit()]
 
 
 def peer_credentials(connection: object) -> tuple[int, int, int] | None:
@@ -2049,7 +2049,7 @@ def totp_code(secret_base32: str, counter: int, digits: int = 6) -> str:
 
 def totp_accepts(secret_base32: str, code: str, now: float | None = None) -> bool:
     """Whether `code` is the code of the current step or one next to it, and has not been used. A good code is spent."""
-    if not (isinstance(code, str) and len(code) == 6 and code.isdigit()):
+    if not (isinstance(code, str) and len(code) == 6 and code.isascii() and code.isdigit()):
         return False
     counter = int((time.time() if now is None else now) // TOTP_STEP_S)
     with _totp_lock:
