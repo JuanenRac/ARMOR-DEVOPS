@@ -4,14 +4,12 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.8.0.0] - Private administration files, sensitive console address list, signature check cases
+
 - **The list of addresses the console is opened from (`reach.txt`) is a sensitive file of the administration helper:** with `ARMOR_ADMIN_SENSITIVE=second_token` it is only written with the second secret, and with `read_only` never from a request, like the `.env` files and the broker rules. Behaviour change for installations that already use `second_token`: saving this file from Studio now asks for the second secret too. With the default (`open`) nothing changes.
-
 - **The trial run of a new server before an update writes its log through a handle made first:** the folder of the trial is opened to the account of the server, and the log is now created exclusively and held open before that, then read back through the same handle, so a link put there by another account is not followed by the maintenance service.
-
 - **The administration helper keeps its file copies private from the first byte and answers an unknown file with 404:** the copy of a file with secrets was made with the default mode of the machine and restricted a moment later; a save of a file that does not exist answered 500; a stamp of the last read that is not a number now counts as a change instead of skipping the check.
-
 - **Fixed cases for the signature check of the maintenance service:** `scripts/fixtures/ed25519_vectors.json` holds the three vectors of RFC 8032 and the changes of them a verifier must refuse (a scalar that is not canonical, points that are not canonical, not on the curve or of small order, wrong lengths, one bit changed), and `scripts/test_ed25519_vectors.py` walks them. The verifier gives every case its answer; no code of the service changed.
-
 - **The shared tools read the output of processes as UTF-8:** `tools/status_lights.py`, `tools/sync_manifests.py` and `tools/universal_readme_check.py` are the current copies; on Windows a character outside the code page no longer breaks a check.
 
 ## [0.7.9] - Cut downloads and damaged files handled by the helpers
