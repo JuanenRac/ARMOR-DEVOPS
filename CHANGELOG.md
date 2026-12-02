@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Tests for the installation doctor when what it reads is missing, too big or odd:** a table of ports that cannot be read, an env file over the limit, comments and quotes in an env file, a broker configuration with no listener or on another port, a disk that cannot be measured or is nearly full, an access list that cannot be compared, and the call to the server. No behaviour changes.
+
 ## [0.8.0.0] - Private administration files, sensitive console address list, signature check cases
 
 - **The list of addresses the console is opened from (`reach.txt`) is a sensitive file of the administration helper:** with `ARMOR_ADMIN_SENSITIVE=second_token` it is only written with the second secret, and with `read_only` never from a request, like the `.env` files and the broker rules. Behaviour change for installations that already use `second_token`: saving this file from Studio now asks for the second secret too. With the default (`open`) nothing changes.
