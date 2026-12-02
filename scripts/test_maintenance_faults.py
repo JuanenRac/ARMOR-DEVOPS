@@ -5,6 +5,8 @@
 # It reuses the stand-ins of test_maintenance_agent.py (a temporary prefix, a stand-in GitHub and systemctl); nothing real is touched. Needs Linux, macOS or WSL.
 from __future__ import annotations
 
+from typing import Any
+
 import contextlib
 import io
 import os
@@ -20,8 +22,10 @@ import test_maintenance_agent as base  # noqa: E402
 class Harness(unittest.TestCase):
     """The stand-ins of test_maintenance_agent.py without its tests."""
 
-    agent = None
-    tmp = None
+    agent: Any
+    tmp: Any
+    base: Any
+    httpd: Any
 
     @classmethod
     def setUpClass(cls) -> None:
@@ -30,6 +34,7 @@ class Harness(unittest.TestCase):
     @classmethod
     def tearDownClass(cls) -> None:
         base.MaintenanceTest.tearDownClass.__func__(cls)  # type: ignore[attr-defined]
+        cls.httpd.server_close()   # the listening socket of the stand-in GitHub, so no descriptor stays open for the tests that run after this one
 
 
 class WrittenOddly(Harness):

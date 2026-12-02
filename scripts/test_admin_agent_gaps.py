@@ -5,6 +5,8 @@
 # It reuses the stand-ins of test_admin_agent.py (a temporary prefix, a stand-in systemctl and identity script); nothing real is touched. Needs Linux, macOS or WSL.
 from __future__ import annotations
 
+from typing import Any
+
 import contextlib
 import io
 import os
@@ -26,12 +28,23 @@ def done(stdout: str = "", code: int = 0, stderr: str = "") -> subprocess.Comple
 class Harness(unittest.TestCase):
     """The stand-ins of test_admin_agent.py without its tests: the module is loaded against a temporary prefix once per class."""
 
-    agent = None
-    tmp = None
+    agent: Any
+    tmp: Any
 
     @classmethod
     def setUpClass(cls) -> None:
-        base.AgentTest.setUpClass.__func__(cls)  # type: ignore[attr-defined]
+        class NoServer:
+            """Stands in for the thread that would serve the socket: these tests call the functions directly, and a server that is never closed would keep a descriptor open for the
+            tests that run after this one."""
+
+            def __init__(self, target: Any = None, args: tuple = (), daemon: bool = False) -> None:
+                self.args = args
+
+            def start(self) -> None:
+                Path(self.args[0]).touch()   # the harness waits for the socket file to appear
+
+        with mock.patch.object(base.threading, "Thread", NoServer):
+            base.AgentTest.setUpClass.__func__(cls)  # type: ignore[attr-defined]
 
     @classmethod
     def tearDownClass(cls) -> None:
