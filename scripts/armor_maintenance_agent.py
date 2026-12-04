@@ -1201,13 +1201,15 @@ def system_upgrade_job(mode: str = "upgrade") -> Job:
                                 if parts[0] == "pmstatus" and percent == 0:
                                     job.step("download", "done")
 
-                threading.Thread(target=follow_status, daemon=True).start()
+                follower = threading.Thread(target=follow_status, daemon=True)
+                follower.start()
                 assert process.stdout is not None
                 for line in process.stdout:
                     text = line.rstrip()
                     if text:
                         job.say(text)
                 code = process.wait(timeout=3 * 3600)
+                follower.join(timeout=10)   # its last lines are read before the steps are closed: a late one put a finished step back to running
                 if code != 0:
                     raise Refused(502, "apt_upgrade_failed")
                 job.step("download", "done")

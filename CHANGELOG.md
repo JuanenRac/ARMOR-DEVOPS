@@ -4,6 +4,9 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Fixed
+- A system upgrade could end as done with its last step still shown as running: the progress lines of apt are now read to the end before the steps are closed.
+
 ### Added
 - The installer can switch on a second HTTPS listener for the server and for Studio (`--https`, off by default; ports 18443 and 18444). The HTTP ports are not changed.
 
