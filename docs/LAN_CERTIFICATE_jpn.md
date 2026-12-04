@@ -20,6 +20,18 @@
 4. **各機器に認証局を一度インストールします。** `python3 scripts/armor_lan_cert.py export-ca --out armor-lan-ca.crt` が公開証明書を書き出します。Android: 設定 > セキュリティ > 暗号化と認証情報 > 証明書のインストール > CA 証明書。iPhone: ファイルを開いてプロファイルをインストールし、設定 > 一般 > 情報 > 証明書信頼設定 でオンにします。Windows: ダブルクリックして「信頼されたルート証明機関」にインストールします。Linux: `/usr/local/share/ca-certificates/` にコピーして `update-ca-certificates` を実行します。
 5. **確認します。** `python3 scripts/armor_lan_cert.py fingerprint` は認証局の SHA-256（壁面パネルが固定するもの）を表示します。`--spki` を付けると公開鍵のピン（スマートフォンアプリが固定するもの）を表示します。信頼する前に、機器が表示する値と照合してください。
 
+## プロキシなしのサーバーと Studio の HTTPS
+
+サーバーと Studio は、**専用のポート**（既定では 18443 と 18444）で自ら HTTPS に応答できます。HTTP のポート（18080 と 18081）はこれまでどおり応答するため、壁面パネル、ノード、アプリには影響しません。スイッチは 1 つで、既定ではオフです：`ARMOR_HTTPS=1`（インストーラーの `--https`、元に戻すには `--no-https`）。
+
+1. スイッチを付けてインストールします：`install_cm5.sh --public-host <address> --apply --https`（または `deploy_cm5.sh ... --https`）。
+2. 入力することになるアドレスと名前で、認証局と証明書を作成します。Studio（設定 > セキュリティ）から、またはマシン上で実行します：
+   `sudo env ARMOR_LAN_CA_DIR=/opt/armor/etc/lan-ca ARMOR_LAN_SERVE_DIR=/opt/armor/etc/https ARMOR_LAN_SERVE_GROUP=armor python3 /opt/armor/bin/armor_lan_cert.py setup --ip <address> --name armor.lan --enable`
+3. 1 分以内に HTTPS のポートが開きます（更新した証明書も同じように再起動なしで読み込まれます）。
+4. 各端末に認証局をインストールし（上の手順 4。`network.lan_ca` がオンの間、Studio からダウンロードできます）、`https://<address>:18444` を開きます。そこで改めてサインインします。HTTPS は独自のセッション Cookie を持ちます。
+
+`ARMOR_LAN_SERVE_DIR` を設定すると、プログラムはサービス用に `fullchain.pem`、`ca.crt`、`leaf.key` の写しを書き出します（鍵は 0640、グループは `ARMOR_LAN_SERVE_GROUP`）。認証局の鍵が写されることはありません。HTTPS の待ち受けは `Strict-Transport-Security` を送らないため、ブラウザーは引き続き HTTP のポートを開けます。家の外からの要求は、ここでも拒否されます（`network.public_access` には主ポートが TLS であることが必要です）。マシンのファイアウォール（`firewall_core.sh`）は、クライアントのネットワーク以外に対して 18443 と 18444 を閉じます。これらは CM5 ではまだ一度も実行していません。
+
 ## 設定ファイル
 
 `~/.armor/lan-ca/lan-ca.json`（すべて任意。範囲外や未知の値は推測せずエラーになります）: `enabled`（false）、`ca_days`（3650）、`leaf_days`（397。一部の証明書では 398 日を超えるとブラウザやスマートフォンが拒否します）、`renew_days`（30）、`curve`（`prime256v1` または `secp384r1`）、`name_constraints`（true）。`ARMOR_LAN_CA_DIR` でフォルダーを移動できます。

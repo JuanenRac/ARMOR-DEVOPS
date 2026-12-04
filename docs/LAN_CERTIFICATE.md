@@ -20,6 +20,18 @@ The authority is limited by a name constraint inside its own certificate: it can
 4. **Install the authority once on each device.** `python3 scripts/armor_lan_cert.py export-ca --out armor-lan-ca.crt` writes the public certificate. Android: Settings > Security > Encryption and credentials > Install a certificate > CA certificate. iPhone: open the file, install the profile, then Settings > General > About > Certificate Trust Settings and switch it on. Windows: double-click it and install it into "Trusted Root Certification Authorities". Linux: copy it into `/usr/local/share/ca-certificates/` and run `update-ca-certificates`.
 5. **Check it.** `python3 scripts/armor_lan_cert.py fingerprint` prints the SHA-256 of the authority (what the wall panel pins); with `--spki`, the pin of its public key (what the phone app pins). Compare it with what the device shows before trusting it.
 
+## HTTPS of the server and of Studio, without a proxy
+
+The server and Studio can answer over HTTPS themselves, **on ports of their own** (18443 and 18444 by default). Their HTTP ports (18080 and 18081) keep answering as before, so the wall panel, the nodes and the apps are not affected. One switch, off by default: `ARMOR_HTTPS=1` (the installer's `--https`, and `--no-https` to undo it).
+
+1. Install with the switch: `install_cm5.sh --public-host <address> --apply --https` (or `deploy_cm5.sh ... --https`).
+2. Make the authority and the certificate with the address and the names you will type. From Studio (Configuration > Security), or on the machine:
+   `sudo env ARMOR_LAN_CA_DIR=/opt/armor/etc/lan-ca ARMOR_LAN_SERVE_DIR=/opt/armor/etc/https ARMOR_LAN_SERVE_GROUP=armor python3 /opt/armor/bin/armor_lan_cert.py setup --ip <address> --name armor.lan --enable`
+3. Within a minute the HTTPS ports open (a renewed certificate is picked up the same way, with no restart).
+4. Install the authority on each device (step 4 above; Studio offers the download while the option `network.lan_ca` is on), then open `https://<address>:18444`. Sign in again there: HTTPS keeps its own session cookie.
+
+With `ARMOR_LAN_SERVE_DIR` set, the program writes a copy of `fullchain.pem`, `ca.crt` and `leaf.key` for the services (key 0640, group `ARMOR_LAN_SERVE_GROUP`); the authority's key is never copied. The HTTPS listeners send no `Strict-Transport-Security`, so a browser keeps being able to open the HTTP ports. Requests from outside the house are still refused on them (`network.public_access` needs the main port to be TLS). The host firewall (`firewall_core.sh`) closes 18443 and 18444 to everything but the clients' network. Nothing here has run on the CM5.
+
 ## The settings file
 
 `~/.armor/lan-ca/lan-ca.json` (all optional; a value out of range or unknown is an error, never a guess): `enabled` (false), `ca_days` (3650), `leaf_days` (397; browsers and phones refuse more than 398 days for some certificates), `renew_days` (30), `curve` (`prime256v1`, or `secp384r1`) and `name_constraints` (true). `ARMOR_LAN_CA_DIR` moves the folder.

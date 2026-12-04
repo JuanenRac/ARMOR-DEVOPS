@@ -20,6 +20,18 @@
 4. **在每台设备上安装一次颁发机构。** `python3 scripts/armor_lan_cert.py export-ca --out armor-lan-ca.crt` 会写出公开证书。Android：设置 > 安全 > 加密与凭据 > 安装证书 > CA 证书。iPhone：打开文件，安装描述文件，然后到 设置 > 通用 > 关于本机 > 证书信任设置 中开启。Windows：双击并安装到“受信任的根证书颁发机构”。Linux：复制到 `/usr/local/share/ca-certificates/` 并运行 `update-ca-certificates`。
 5. **检查。** `python3 scripts/armor_lan_cert.py fingerprint` 会打印颁发机构的 SHA-256（壁挂面板所固定的值）；加上 `--spki` 则打印其公钥的指纹（手机应用所固定的值）。信任之前，请与设备显示的内容比对。
 
+## 服务器与 Studio 的 HTTPS（无需代理）
+
+服务器和 Studio 可以自己通过 HTTPS 应答，**使用独立的端口**（默认 18443 和 18444）。原有的 HTTP 端口（18080 和 18081）照常应答，因此壁挂面板、节点和应用不受影响。只有一个开关，默认关闭：`ARMOR_HTTPS=1`（安装脚本的 `--https`，撤销用 `--no-https`）。
+
+1. 带开关安装：`install_cm5.sh --public-host <address> --apply --https`（或 `deploy_cm5.sh ... --https`）。
+2. 用您将要输入的地址和名称创建证书颁发机构和证书。可在 Studio（配置 > 安全）中操作，或在设备上运行：
+   `sudo env ARMOR_LAN_CA_DIR=/opt/armor/etc/lan-ca ARMOR_LAN_SERVE_DIR=/opt/armor/etc/https ARMOR_LAN_SERVE_GROUP=armor python3 /opt/armor/bin/armor_lan_cert.py setup --ip <address> --name armor.lan --enable`
+3. 一分钟内 HTTPS 端口开启（续期后的证书同样自动载入，无需重启）。
+4. 在每台终端上安装该颁发机构（见上面的第 4 步；`network.lan_ca` 选项开启期间 Studio 提供下载），然后打开 `https://<address>:18444`。需要在那里重新登录：HTTPS 使用自己的会话 Cookie。
+
+设置 `ARMOR_LAN_SERVE_DIR` 后，程序会为各服务写出 `fullchain.pem`、`ca.crt` 和 `leaf.key` 的副本（密钥权限 0640，用户组 `ARMOR_LAN_SERVE_GROUP`）；颁发机构的密钥永远不会被复制。HTTPS 监听器不发送 `Strict-Transport-Security`，因此浏览器仍可打开 HTTP 端口。来自家庭网络之外的请求在这些端口上同样会被拒绝（`network.public_access` 要求主端口为 TLS）。设备防火墙（`firewall_core.sh`）只向客户端所在网络开放 18443 和 18444。以上内容尚未在 CM5 上运行过。
+
 ## 设置文件
 
 `~/.armor/lan-ca/lan-ca.json`（全部可选；超出范围或未知的值是错误，绝不猜测）：`enabled`（false）、`ca_days`（3650）、`leaf_days`（397；对某些证书，浏览器和手机会拒绝超过 398 天的有效期）、`renew_days`（30）、`curve`（`prime256v1` 或 `secp384r1`）和 `name_constraints`（true）。`ARMOR_LAN_CA_DIR` 可移动该文件夹。

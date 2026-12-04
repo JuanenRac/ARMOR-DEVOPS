@@ -37,6 +37,20 @@ class LanCertTests(unittest.TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
 
+    def test_the_copy_for_the_services_holds_the_chain_and_the_address_key_and_never_the_authority_key(self) -> None:
+        target = self.folder.parent / "https"
+        with mock.patch.dict(os.environ, {"ARMOR_LAN_SERVE_DIR": str(target), "ARMOR_LAN_SERVE_GROUP": ""}):
+            code, out, err = run_cli("setup", "--ip", "192.168.1.20", "--name", "armor.lan", "--enable")
+            self.assertEqual((code, err), (0, ""))
+            self.assertEqual(sorted(item.name for item in target.iterdir()), ["ca.crt", "fullchain.pem", "leaf.key"])
+            self.assertEqual((target / "leaf.key").read_bytes(), (self.folder / "leaf.key").read_bytes())
+            self.assertNotEqual((target / "leaf.key").read_bytes(), (self.folder / "ca.key").read_bytes())
+            self.assertNotIn("PRIVATE", (target / "fullchain.pem").read_text(encoding="utf-8") + (target / "ca.crt").read_text(encoding="utf-8"))
+            self.assertNotIn("PRIVATE KEY", out)
+            self.assertEqual(run_cli("remove")[0], 0)
+            self.assertFalse(target.exists())
+            self.assertTrue(any(item.name.startswith("https.removed-") for item in target.parent.iterdir()))
+
     def test_it_is_off_until_it_is_switched_on_and_plan_changes_nothing(self) -> None:
         code, out, _ = run_cli("plan", "--ip", "192.168.0.180")
         self.assertEqual(code, 0)

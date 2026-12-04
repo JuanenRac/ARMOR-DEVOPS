@@ -18,6 +18,9 @@ impersonate a site on the Internet for a device that trusts it. The address give
 
 Settings (`lan-ca.json` in the folder; the values below are the defaults):
   enabled false | ca_days 3650 | leaf_days 397 | renew_days 30 | curve "prime256v1" | name_constraints true
+For the server's and Studio's own HTTPS listeners: with ARMOR_LAN_SERVE_DIR set, `setup` also writes there a copy of what they need - `fullchain.pem`, `ca.crt` and `leaf.key` (mode 0640,
+folder 0750, both given to the group ARMOR_LAN_SERVE_GROUP) - so they read it without being able to open the folder of the authority. The authority's key is never copied there.
+
 Nothing here has been run on the CM5.
 Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
 """
@@ -177,6 +180,37 @@ def make_leaf(folder: Path, settings: dict, address: ipaddress.IPv4Address, name
     (folder / "fullchain.pem").write_text((folder / "leaf.crt").read_text(encoding="utf-8") + (folder / "ca.crt").read_text(encoding="utf-8"), encoding="utf-8")
 
 
+def serve_dir() -> Path | None:
+    given = os.environ.get("ARMOR_LAN_SERVE_DIR", "").strip()
+    return Path(given) if given else None
+
+
+def give_group(path: Path, group: str) -> None:
+    if not group:
+        return
+    try:
+        shutil.chown(path, group=group)
+    except (LookupError, OSError) as error:
+        raise LanCertError(f"cannot give {path} to the group '{group}' ({error.__class__.__name__})") from None
+
+
+def publish(folder: Path, target: Path) -> None:
+    """The copy the services read: the chain, the public certificate of the authority and the key of the address (never the authority's key). Each file is replaced in one step."""
+    group = os.environ.get("ARMOR_LAN_SERVE_GROUP", "").strip()
+    target.mkdir(parents=True, exist_ok=True)
+    restrict(target, 0o750)
+    give_group(target, group)
+    # The key goes first: a service reloads when the chain changes, and a pair that does not match yet is refused and tried again.
+    for name, mode in (("leaf.key", 0o640), ("ca.crt", 0o644), ("fullchain.pem", 0o644)):
+        fresh = target / (name + ".new")
+        descriptor = os.open(fresh, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(descriptor, "wb") as handle:
+            handle.write((folder / name).read_bytes())
+        restrict(fresh, mode)
+        give_group(fresh, group)
+        os.replace(fresh, target / name)
+
+
 def days_left(certificate: Path) -> int:
     text = run(["x509", "-in", str(certificate), "-noout", "-enddate"]).decode().strip()
     end = calendar.timegm(time.strptime(text.split("=", 1)[1].replace("  ", " ").replace(" GMT", ""), "%b %d %H:%M:%S %Y"))
@@ -230,6 +264,10 @@ def command_setup(args: argparse.Namespace) -> int:
     else:
         make_leaf(folder, settings, address, names)
         print(f"certificate: made for {address}")
+    target = serve_dir()
+    if target is not None:
+        publish(folder, target)
+        print(f"copy for the services: {target}")
     print(f"authority fingerprint (SHA-256): {fingerprint(folder / 'ca.crt', False)}")
     print(f"files: {folder / 'leaf.crt'}, {folder / 'leaf.key'}, {folder / 'fullchain.pem'}, {folder / 'ca.crt'} (the authority's key stays in {folder / 'ca.key'}; no key is printed)")
     return 0
@@ -285,6 +323,11 @@ def command_remove(_: argparse.Namespace) -> int:
     aside = folder.with_name(folder.name + ".removed-" + time.strftime("%Y%m%d%H%M%S"))
     folder.rename(aside)
     print(f"put aside (not deleted): {aside}")
+    target = serve_dir()
+    if target is not None and target.is_dir():
+        old = target.with_name(target.name + aside.name[len(folder.name):])
+        target.rename(old)
+        print(f"put aside (not deleted): {old}")
     return 0
 
 
