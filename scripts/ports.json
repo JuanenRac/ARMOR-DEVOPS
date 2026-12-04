@@ -19,6 +19,18 @@
       ],
       "note": "ARMOR-STUDIO: the web console (its proxy reaches the server)"
     },
+    "server_https": {
+      "port": 18443,
+      "protocol": "https",
+      "env": "ARMOR_HTTPS_PORT",
+      "note": "ARMOR-SERVER: the optional second listener over HTTPS (ARMOR_HTTPS=1)"
+    },
+    "studio_https": {
+      "port": 18444,
+      "protocol": "https",
+      "env": "ARMOR_STUDIO_HTTPS_PORT",
+      "note": "ARMOR-STUDIO: the optional second listener over HTTPS (ARMOR_HTTPS=1)"
+    },
     "mqtt": {
       "port": 18883,
       "protocol": "mqtt",
