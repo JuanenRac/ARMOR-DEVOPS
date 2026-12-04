@@ -26,6 +26,8 @@ PREFIX="/opt/armor"
 SERVICE_USER="armor"
 SERVER_PORT="18080"
 STUDIO_PORT="18081"
+# The second, optional HTTPS listeners of the server and of Studio (--https). The two ports above stay plain HTTP either way.
+HTTPS_CHOICE=""; HTTPS_PORT=""; STUDIO_HTTPS_PORT=""
 MQTT_PORT="18883"
 WITH_MQTT=0
 BROKER_AUTH=""      # acl | dynsec | empty (an upgrade keeps what the install had)
@@ -78,6 +80,10 @@ Usage: install_cm5.sh --public-host HOST [--apply] [--server-port N] [--studio-p
   --with-voice   also run the voice gateway (armor-voice, on 127.0.0.1 only): the closed list of sixteen written and spoken commands (arm and disarm are confirmed
                  in two turns; the server asks it and carries out what it accepts, so the phone can send commands as text or voice)
   --with-backup  a daily encrypted backup of $PREFIX/data (a timer; see scripts/backup_data.sh), kept under $PREFIX/backups
+  --https        also serve the server and Studio over HTTPS on ports of their own (default 18443 and 18444), with the certificate of the local authority
+                 (scripts/armor_lan_cert.py); the HTTP ports keep answering as before. Off by default; an upgrade keeps what the install had.
+  --no-https     switch those HTTPS listeners off again
+  --server-https-port, --studio-https-port   their ports
   --bind         address all services listen on (default ${BIND_ADDRESS})
   --prefix       install directory (default ${PREFIX})
 EOF
@@ -89,6 +95,10 @@ while [[ $# -gt 0 ]]; do
     --apply) APPLY=1; shift ;;
     --server-port) SERVER_PORT="${2:-}"; shift 2 ;;
     --studio-port) STUDIO_PORT="${2:-}"; shift 2 ;;
+    --https) HTTPS_CHOICE=1; shift ;;
+    --no-https) HTTPS_CHOICE=0; shift ;;
+    --server-https-port) HTTPS_PORT="${2:-}"; shift 2 ;;
+    --studio-https-port) STUDIO_HTTPS_PORT="${2:-}"; shift 2 ;;
     --also-reach) ALSO_REACH+=("${2:-}"); shift 2 ;;
     --forget-reach) FORGET_REACH=1; shift ;;
     --with-mqtt) WITH_MQTT=1; shift ;;
@@ -188,6 +198,18 @@ if [[ -f "$OLD_NETWORK_ENV" ]] && grep -q '^TLS_CERT_PATH=.' "$OLD_NETWORK_ENV";
   SCHEME="https"; TLS_ENV_LINES="$(grep -E '^(TLS_CERT_PATH|TLS_KEY_PATH|ARMOR_COOKIE_SECURE)=' "$OLD_NETWORK_ENV" || true)"
 fi
 CURL_TLS=(); [[ "$SCHEME" == "https" ]] && CURL_TLS=(-k)
+# The second HTTPS listeners: the switch and the ports are remembered in armor.network.env.
+old_setting() { sed -n "s/^$1=//p" "$OLD_NETWORK_ENV" 2>/dev/null | head -1 || true; }
+HTTPS_ON="${HTTPS_CHOICE:-$(old_setting ARMOR_HTTPS)}"; [[ "$HTTPS_ON" == "1" ]] || HTTPS_ON=0
+HTTPS_PORT="${HTTPS_PORT:-$(old_setting ARMOR_HTTPS_PORT)}"; HTTPS_PORT="${HTTPS_PORT:-18443}"
+STUDIO_HTTPS_PORT="${STUDIO_HTTPS_PORT:-$(old_setting ARMOR_STUDIO_HTTPS_PORT)}"; STUDIO_HTTPS_PORT="${STUDIO_HTTPS_PORT:-18444}"
+for port in "$HTTPS_PORT" "$STUDIO_HTTPS_PORT"; do
+  [[ "$port" =~ ^[0-9]+$ && "$port" -ge 1024 && "$port" -le 65535 ]] || fail "ports must be numbers between 1024 and 65535"
+done
+if [[ "$HTTPS_ON" -eq 1 ]]; then
+  [[ "$SCHEME" == "http" ]] || fail "this install already serves HTTPS on its main ports (TLS_CERT_PATH); --https adds a second listener to a plain HTTP install"
+  [[ "$HTTPS_PORT" != "$STUDIO_HTTPS_PORT" && "$HTTPS_PORT" != "$SERVER_PORT" && "$HTTPS_PORT" != "$STUDIO_PORT" && "$STUDIO_HTTPS_PORT" != "$SERVER_PORT" && "$STUDIO_HTTPS_PORT" != "$STUDIO_PORT" ]] || fail "the HTTPS ports must differ from each other and from the HTTP ports"
+fi
 # The services listen only on --bind: the programs of this machine reach them on that address (on the loopback when they listen everywhere).
 LOCAL_HOST="127.0.0.1"; [[ "$BIND_ADDRESS" == "0.0.0.0" ]] || LOCAL_HOST="$BIND_ADDRESS"
 # Everything that is going to be copied is checked before anything is changed.
@@ -229,6 +251,7 @@ check_port() {
 }
 check_port "$SERVER_PORT" armor-server
 check_port "$STUDIO_PORT" armor-studio
+if [[ "$HTTPS_ON" -eq 1 ]]; then check_port "$HTTPS_PORT" armor-server; check_port "$STUDIO_HTTPS_PORT" armor-studio; fi
 [[ "$WITH_MQTT" -ne 1 ]] || check_port "$MQTT_PORT" armor-mosquitto
 [[ "$WITH_VOICE" -ne 1 ]] || check_port "$VOICE_PORT" armor-voice
 
@@ -237,6 +260,7 @@ say "  install prefix : $PREFIX (owner: $SERVICE_USER)"
 say "  armor-server   : $BIND_ADDRESS:$SERVER_PORT"
 say "  armor-studio   : $BIND_ADDRESS:$STUDIO_PORT"
 say "  browser opens  : $SCHEME://$PUBLIC_HOST:$STUDIO_PORT"
+[[ "$HTTPS_ON" -ne 1 ]] || say "  also over HTTPS: https://$PUBLIC_HOST:$STUDIO_HTTPS_PORT (server $HTTPS_PORT); the HTTP ports stay as they are"
 for pair in "${REACH_UNIQUE[@]}"; do say "  also reachable : ${pair%%=*} (server ${pair#*=})"; done
 [[ "$WITH_MQTT" -ne 1 ]] || say "  armor-mosquitto: $BIND_ADDRESS:$MQTT_PORT (own broker, own passwords)"
 [[ "$BROKER_AUTH" != "dynsec" ]] || say "  broker identities: the dynamic-security plugin of Mosquitto 2 (managed with mosquitto_ctrl; mqtt_identity.sh no longer edits them)"
@@ -332,7 +356,14 @@ ARMOR_STUDIO_PORT=$STUDIO_PORT
 ARMOR_SERVER_ORIGIN=$SERVER_ORIGINS
 ${FFMPEG_ENV_LINE}
 ${TLS_ENV_LINES}
+ARMOR_HTTPS=$HTTPS_ON
+ARMOR_HTTPS_PORT=$HTTPS_PORT
+ARMOR_STUDIO_HTTPS_PORT=$STUDIO_HTTPS_PORT
+ARMOR_HTTPS_CERT_PATH=$PREFIX/etc/https/fullchain.pem
+ARMOR_HTTPS_KEY_PATH=$PREFIX/etc/https/leaf.key
 EOF
+# The public certificate of the local authority, for the download in Studio; a value already set among the settings of the server wins.
+grep -q '^ARMOR_LAN_CA_FILE=' "$ENV_FILE" || echo "ARMOR_LAN_CA_FILE=$PREFIX/etc/https/ca.crt" >>"$PREFIX/etc/armor.network.env"
 chown "root:$SERVICE_USER" "$PREFIX/etc/armor.network.env"; chmod 0640 "$PREFIX/etc/armor.network.env"
 if [[ ${#REACH_UNIQUE[@]} -gt 0 ]]; then printf '%s\n' "${REACH_UNIQUE[@]}" >"$REACH_FILE"; chown "root:$SERVICE_USER" "$REACH_FILE"; chmod 0640 "$REACH_FILE"; else rm -f "$REACH_FILE"; fi
 
@@ -777,6 +808,10 @@ User=root
 Group=root
 EnvironmentFile=$PREFIX/etc/armor.admin.env
 Environment=ARMOR_PREFIX=$PREFIX
+# The local authority lives under etc (this unit cannot see any home folder); the services read a copy of the certificate of the address in etc/https.
+Environment=ARMOR_LAN_CA_DIR=$PREFIX/etc/lan-ca
+Environment=ARMOR_LAN_SERVE_DIR=$PREFIX/etc/https
+Environment=ARMOR_LAN_SERVE_GROUP=$SERVICE_USER
 ExecStart=$(command -v python3) $PREFIX/bin/armor_admin_agent.py --socket /run/armor-admin.sock --group $SERVICE_USER
 Restart=on-failure
 RestartSec=3
@@ -890,5 +925,9 @@ mkdir -p "$PREFIX/releases-old"
 say "A.R.M.O.R. is running"
 say "  Studio : $SCHEME://$PUBLIC_HOST:$STUDIO_PORT"
 say "  Server : $SCHEME://$PUBLIC_HOST:$SERVER_PORT/healthz"
+if [[ "$HTTPS_ON" -eq 1 ]]; then
+  say "  HTTPS  : https://$PUBLIC_HOST:$STUDIO_HTTPS_PORT (server $HTTPS_PORT)"
+  [[ -f "$PREFIX/etc/https/fullchain.pem" ]] || say "  WARNING: there is no certificate yet in $PREFIX/etc/https; HTTPS starts by itself within a minute of making it (docs/LAN_CERTIFICATE.md)"
+fi
 [[ "$WITH_MQTT" -ne 1 ]] || say "  Broker : mqtt://$PUBLIC_HOST:$MQTT_PORT (add devices with scripts/mqtt_identity.sh)"
 say "  Studio login user 'admin'; its password is in $ENV_FILE (ARMOR_STUDIO_PASSWORD), readable by root"

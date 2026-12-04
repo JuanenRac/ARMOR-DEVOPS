@@ -20,13 +20,15 @@ expect_in  "$RULES" "tcp dport 18883 ip saddr { 192.168.0.0/24 } accept"
 expect_in  "$RULES" "tcp dport 18883 counter drop"
 expect_in  "$RULES" "tcp dport { 18080, 18081 } ip saddr { 192.168.10.0/24,10.8.0.0/24 } accept"
 expect_in  "$RULES" "tcp dport { 18080, 18081 } counter drop"
+expect_in  "$RULES" "tcp dport { 18443, 18444 } ip saddr { 192.168.10.0/24,10.8.0.0/24 } accept"
+expect_in  "$RULES" "tcp dport { 18443, 18444 } counter drop"
 expect_in  "$RULES" "iifname \"lo\" accept"
 expect_in  "$RULES" "ct state established,related accept"
 # it never takes over the machine: no drop policy, and no port but A.R.M.O.R.'s
 expect_out "$RULES" "policy drop"
 expect_out "$RULES" "dport 22"
 expect_out "$RULES" "dport 1883"
-[[ "$(grep -c 'dport' <<<"$RULES")" == "4" ]] && ok || bad "only the four rules of A.R.M.O.R.'s ports were expected"
+[[ "$(grep -c 'dport' <<<"$RULES")" == "6" ]] && ok || bad "only the six rules of A.R.M.O.R.'s ports were expected"
 
 # without --clients the server and Studio stay open (the login protects them): only the broker is closed
 OPEN="$("$FW" print --field 192.168.0.0/24)"

@@ -27,7 +27,7 @@
 set -euo pipefail
 
 TABLE="armor_core"
-MQTT_PORT="18883"; SERVER_PORT="18080"; STUDIO_PORT="18081"
+MQTT_PORT="18883"; SERVER_PORT="18080"; STUDIO_PORT="18081"; HTTPS_PORTS="18443, 18444"
 FIELD=(); CLIENTS=(); IFACES=()
 ROLLBACK=0; PERSIST=0; FIELD_HTTP=0; DRY_RUN=0; STATE=""
 CONF_DIR="${ARMOR_FIREWALL_DIR:-/etc/armor}"; CONF_FILE="$CONF_DIR/firewall.nft"; OPTIONS_FILE="$CONF_DIR/firewall.options"; UNIT="armor-firewall"; ROLLBACK_UNIT="armor-firewall-rollback"
@@ -100,6 +100,9 @@ ruleset() {
       echo "    tcp dport $SERVER_PORT ip saddr { $field } accept"
     fi
     echo "    tcp dport { $SERVER_PORT, $STUDIO_PORT } counter drop"
+    echo "    # their optional HTTPS listeners: the clients' network only (nothing listens there while the option is off)"
+    echo "    tcp dport { $HTTPS_PORTS } ip saddr { $clients } accept"
+    echo "    tcp dport { $HTTPS_PORTS } counter drop"
   else
     echo "    # the server and Studio: no --clients given, so they stay as open as they were (the login protects them; --field-http has nothing to open)"
   fi

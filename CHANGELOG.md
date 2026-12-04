@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added
+- The installer can switch on a second HTTPS listener for the server and for Studio (`--https`, off by default; ports 18443 and 18444). The HTTP ports are not changed.
+
+### Fixed
+- The administration helper keeps the local authority in a folder it can write (it could not see any home folder), the services get a readable copy of the certificate of the address, and the deployment script now sends the certificate tool.
+
 - **Studio shows the processor and the network of the machine again:** the unit of the server hid `/proc/stat`, `meminfo`, `cpuinfo`, `net/dev` and `mounts` (`ProcSubset=pid`), so the machine monitor answered no cores, no load, no network cards, no disks and a wrong memory figure. The server unit now states `ProcSubset=all`; other users' processes stay invisible (`ProtectProc=invisible`).
 - **The tool of the local certificate authority is installed with the other helpers:** `armor_lan_cert.py` was never copied next to the administration helper, so Studio always answered that the authority tool is not installed.
 - **A one-time code written with digits of another alphabet is refused instead of raising:** the helpers of the machine checked the code with `isdigit()`, which accepts digits such as the full-width or Arabic-Indic ones, and the comparison then raised an error that ended as an internal error; the code, the update interval and the list of allowed users now accept only ASCII digits.
