@@ -21,7 +21,7 @@
   <img src="https://img.shields.io/badge/License-GPL%203.0--or--later-blue.svg" alt="GPL 3.0 or later">
   <img src="https://img.shields.io/badge/Deploy-Docker%20Compose-2496ed.svg" alt="Deploy">
   <img src="https://img.shields.io/badge/Bench-systemd-FFB020.svg" alt="Bench">
-  <img src="https://img.shields.io/badge/Tests-626-00E5FF.svg" alt="Tests">
+  <img src="https://img.shields.io/badge/Tests-629-00E5FF.svg" alt="Tests">
   <img src="https://img.shields.io/badge/Version-0.8.0.0-0f6cbd.svg" alt="Version">
   <img src="https://img.shields.io/badge/Maturity-established-2EA44F.svg" alt="Maturity">
 </p>
@@ -40,7 +40,7 @@
 | Maturity | Established |
 | Role | Deployment kit: CM5 test bench installer, release packages, two helpers, Compose topology |
 | Stack | Bash, Python 3 (standard library), Docker Compose, Mosquitto, Caddy, nginx, systemd |
-| Tests | 626 tests: a test script for each part (`scripts/test_*.sh` and `test_*.py`); the Compose topology is built and run with Docker in WSL |
+| Tests | 629 tests: a test script for each part (`scripts/test_*.sh` and `test_*.py`); the Compose topology is built and run with Docker in WSL |
 | Contract | Ports of the bench: server 18080, Studio 18081, MQTT 18883 (never 1883), voice 18090 |
 | Runs on | A CM5 or any Debian-based machine reachable by SSH; Docker Engine with Compose for the container topology |
 | On real hardware | Runs the CM5 test bench in daily use, on a real CM5 that hosts other software; not yet on the Jetson |
@@ -175,7 +175,7 @@ See the [deployment boundary](docs/DEPLOYMENT_BOUNDARY.md) and the [test bench](
 | `test_compose.sh`  `validate-compose.sh` | the Compose topology and its TLS profile, built and run with Docker Engine in WSL |
 | `test_firewall.sh`  `test_install_plan.sh`  `test_mqtt_identity.sh`  `test_mqtt_tls.sh`  `test_tls_check.sh`  `test_wireguard.sh`  `test_ddns.sh` | the firewall, the installer's plan, the broker identities, MQTT over TLS, the TLS check, the VPN and the dynamic name |
 
-The Python tests run with `python -m unittest discover -s scripts -p "test_*.py"`; on Windows the ones that need Unix sockets cannot run. The scripts need Bash, WSL, Docker or root, and have to be run on Linux. There are 626 Python tests, besides the shell tests, and the workflow Coverage floor holds the coverage of `scripts/` above a floor; Project status says what has been run. GitHub Actions runs the A.R.M.O.R. baseline on every push and pull request: the validation of the manifest, version, changelog and README parity, then the project's own build and tests.
+The Python tests run with `python -m unittest discover -s scripts -p "test_*.py"`; on Windows the ones that need Unix sockets cannot run. The scripts need Bash, WSL, Docker or root, and have to be run on Linux. There are 629 Python tests, besides the shell tests, and the workflow Coverage floor holds the coverage of `scripts/` above a floor; Project status says what has been run. GitHub Actions runs the A.R.M.O.R. baseline on every push and pull request: the validation of the manifest, version, changelog and README parity, then the project's own build and tests.
 
 ## 🏗️ Build & Release
 
@@ -257,7 +257,7 @@ README and texts exist in English, Spanish, French, Italian, German, Chinese, Ja
 * **[ARMOR-NODE-ELECTRICAL](https://github.com/JuanenRac/ARMOR-NODE-ELECTRICAL)** - Electrical node: meters, the message of the network's readings and the rules for switching
 * **[ARMOR-NODE-ALARM](https://github.com/JuanenRac/ARMOR-NODE-ALARM)** - Alarm node and panel: zones, arming, delays, siren and PIN, with the server or without it
 * **[ARMOR-NODE-HMI](https://github.com/JuanenRac/ARMOR-NODE-HMI)** - Touch panel: the state of the system on a wall screen, arming and acknowledging, and the home of the voice assistant
-* **[ARMOR-NODE-SOLAR-HMI](https://github.com/JuanenRac/ARMOR-NODE-SOLAR-HMI)** - Solar touch screen: the batteries and the inverters as ARMOR-SERVER knows them (early stage: a firmware compiles, never run on a board)
+* **[ARMOR-NODE-SOLAR-HMI](https://github.com/JuanenRac/ARMOR-NODE-SOLAR-HMI)** - Solar touch screen: the batteries and the inverters as ARMOR-SERVER knows them (runs on its real board; updates over the network not tried there)
 * **[ARMOR-NETWORK](https://github.com/JuanenRac/ARMOR-NETWORK)** - The local network: its devices, the internet and what changes
 * **[ARMOR-SERVER](https://github.com/JuanenRac/ARMOR-SERVER)** - Central coordinator: telemetry, alarms, devices, solar readings and cameras
 * **[ARMOR-STUDIO](https://github.com/JuanenRac/ARMOR-STUDIO)** - Web console: cameras, radar, alarms, solar energy and the 2D/3D site designer

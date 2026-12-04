@@ -21,7 +21,7 @@
   <img src="https://img.shields.io/badge/License-GPL%203.0--or--later-blue.svg" alt="GPL 3.0 ou ultérieure">
   <img src="https://img.shields.io/badge/Deploy-Docker%20Compose-2496ed.svg" alt="Deploy">
   <img src="https://img.shields.io/badge/Bench-systemd-FFB020.svg" alt="Bench">
-  <img src="https://img.shields.io/badge/Tests-626-00E5FF.svg" alt="Tests">
+  <img src="https://img.shields.io/badge/Tests-629-00E5FF.svg" alt="Tests">
   <img src="https://img.shields.io/badge/Version-0.8.0.0-0f6cbd.svg" alt="Version">
   <img src="https://img.shields.io/badge/Maturity-established-2EA44F.svg" alt="Maturité">
 </p>
@@ -40,7 +40,7 @@
 | Maturité | Établi |
 | Rôle | Kit de déploiement : installateur du banc CM5, paquets de version, deux assistants, topologie Compose |
 | Technologie | Bash, Python 3 (bibliothèque standard), Docker Compose, Mosquitto, Caddy, nginx, systemd |
-| Tests | 626 tests : un script de test pour chaque partie (`scripts/test_*.sh` et `test_*.py`) ; la topologie Compose est construite et exécutée avec Docker sous WSL |
+| Tests | 629 tests : un script de test pour chaque partie (`scripts/test_*.sh` et `test_*.py`) ; la topologie Compose est construite et exécutée avec Docker sous WSL |
 | Contrat | Ports du banc : serveur 18080, Studio 18081, MQTT 18883 (jamais 1883), voix 18090 |
 | Fonctionne sur | Un CM5 ou toute machine Debian joignable par SSH ; Docker Engine avec Compose pour la topologie de conteneurs |
 | Sur matériel réel | Fait tourner le banc de test CM5 en usage quotidien, sur un vrai CM5 qui héberge d'autres logiciels ; pas encore sur le Jetson |
@@ -175,7 +175,7 @@ Voir la [frontière du déploiement](docs/DEPLOYMENT_BOUNDARY.md) et le [banc d'
 | `test_compose.sh`  `validate-compose.sh` | la topologie Compose et son profil TLS, construites et exécutées avec Docker Engine sous WSL |
 | `test_firewall.sh`  `test_install_plan.sh`  `test_mqtt_identity.sh`  `test_mqtt_tls.sh`  `test_tls_check.sh`  `test_wireguard.sh`  `test_ddns.sh` | le pare-feu, le plan de l'installateur, les identités du broker, MQTT sur TLS, le contrôle TLS, le VPN et le nom dynamique |
 
-Les tests Python se lancent avec `python -m unittest discover -s scripts -p "test_*.py"` ; sous Windows ceux qui demandent des sockets Unix ne peuvent pas tourner. Les scripts demandent Bash, WSL, Docker ou root et doivent être lancés sous Linux. Il y a 626 tests Python, en plus des tests shell, et le workflow Coverage floor maintient la couverture de `scripts/` au-dessus d'un plancher ; Project status dit ce qui a été exécuté. GitHub Actions exécute la base A.R.M.O.R. à chaque push et pull request : la validation du manifeste, de la version, du journal des modifications et de la parité des README, puis le build et les tests propres au projet.
+Les tests Python se lancent avec `python -m unittest discover -s scripts -p "test_*.py"` ; sous Windows ceux qui demandent des sockets Unix ne peuvent pas tourner. Les scripts demandent Bash, WSL, Docker ou root et doivent être lancés sous Linux. Il y a 629 tests Python, en plus des tests shell, et le workflow Coverage floor maintient la couverture de `scripts/` au-dessus d'un plancher ; Project status dit ce qui a été exécuté. GitHub Actions exécute la base A.R.M.O.R. à chaque push et pull request : la validation du manifeste, de la version, du journal des modifications et de la parité des README, puis le build et les tests propres au projet.
 
 ## 🏗️ Compilation et publication
 
@@ -257,7 +257,7 @@ Le README et les textes existent en anglais, espagnol, français, italien, allem
 * **[ARMOR-NODE-ELECTRICAL](https://github.com/JuanenRac/ARMOR-NODE-ELECTRICAL)** - Nœud électrique : compteurs, le message des mesures du réseau et les règles de commutation
 * **[ARMOR-NODE-ALARM](https://github.com/JuanenRac/ARMOR-NODE-ALARM)** - Nœud et centrale d'alarme : zones, armement, temporisations, sirène et PIN, avec ou sans le serveur
 * **[ARMOR-NODE-HMI](https://github.com/JuanenRac/ARMOR-NODE-HMI)** - Panneau tactile : l'état du système sur un écran mural, armer et acquitter, et la maison de l'assistant vocal
-* **[ARMOR-NODE-SOLAR-HMI](https://github.com/JuanenRac/ARMOR-NODE-SOLAR-HMI)** - Écran tactile solaire : les batteries et les onduleurs tels qu'ARMOR-SERVER les connaît (début : un firmware se compile, jamais exécuté sur une carte)
+* **[ARMOR-NODE-SOLAR-HMI](https://github.com/JuanenRac/ARMOR-NODE-SOLAR-HMI)** - Écran tactile solaire : les batteries et les onduleurs tels qu'ARMOR-SERVER les connaît (tourne sur sa vraie carte ; la mise à jour par le réseau n'y a pas été essayée)
 * **[ARMOR-NETWORK](https://github.com/JuanenRac/ARMOR-NETWORK)** - Le réseau local : ses appareils, internet et ce qui change
 * **[ARMOR-SERVER](https://github.com/JuanenRac/ARMOR-SERVER)** - Coordinateur central : télémétrie, alarmes, appareils, relevés solaires et caméras
 * **[ARMOR-STUDIO](https://github.com/JuanenRac/ARMOR-STUDIO)** - Console web : caméras, radar, alarmes, énergie solaire et concepteur de site 2D/3D
