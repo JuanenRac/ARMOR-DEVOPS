@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The broker lets the server ask a solar node for the history a battery keeps itself:** the rules of the server get `topic write armor/solar/+/history/command`, and a solar node made from now on reads that request and writes its answer (the table of roles is the one of the shared repository). The rules already written on a machine change when the installer is run again.
+
 ## [0.8.0.1] - Optional HTTPS in the installer, helper fixes and tests
 
 - A system upgrade could end as done with its last step still shown as running: the progress lines of apt are now read to the end before the steps are closed.

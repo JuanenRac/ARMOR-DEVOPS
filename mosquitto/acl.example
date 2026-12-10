@@ -36,6 +36,8 @@ topic read armor/radar/+/events
 # What the solar gateway nodes and the electrical nodes measure (each node writes only its own subtree, see scripts/mqtt_identity.sh).
 topic read armor/solar/#
 topic read armor/electrical/#
+# A request for the history a battery keeps itself (read only, on demand): the one thing the server publishes to a solar node by default.
+topic write armor/solar/+/history/command
 # What the alarm nodes say about their panels and their answers, and the state of the Zigbee zones the server tells them while it holds the radio (information, never a command).
 topic read armor/alarm/#
 topic write armor/alarm/+/zigbee
@@ -57,6 +59,8 @@ topic readwrite armor/device/#
 # topic write armor/solar/solar-1/+/state
 # topic write armor/solar/solar-1/maintenance/result
 # topic write armor/solar/solar-1/system
+# topic read armor/solar/solar-1/history/command
+# topic write armor/solar/solar-1/history/result
 # topic write armor/health/solar-1
 # topic read armor/control/solar-1/command
 # topic read armor/control/all/command

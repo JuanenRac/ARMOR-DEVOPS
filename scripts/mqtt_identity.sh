@@ -91,6 +91,8 @@ role_lines() {
       echo "topic write armor/solar/$NAME/+/state"
       echo "topic write armor/solar/$NAME/maintenance/result"
       echo "topic write armor/solar/$NAME/system"
+      echo "topic read armor/solar/$NAME/history/command"
+      echo "topic write armor/solar/$NAME/history/result"
       echo "topic write armor/health/$NAME"
       echo "topic read armor/control/$NAME/command"
       echo "topic read armor/control/all/command"
