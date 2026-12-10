@@ -128,7 +128,7 @@ jobs:
         env:
           VERSION: ${{ needs.plan.outputs.version }}
           EPOCH: ${{ needs.plan.outputs.epoch }}
-          PARTS: '[["scripts/armor_admin_agent.py", "scripts/armor_admin_agent.py"], ["scripts/armor_maintenance_agent.py", "scripts/armor_maintenance_agent.py"], ["scripts/mqtt_identity.sh", "scripts/mqtt_identity.sh"], ["scripts/armor_server.acl", "scripts/armor_server.acl"], ["scripts/backup_data.sh", "scripts/backup_data.sh"], ["scripts/armor_wireguard.sh", "scripts/armor_wireguard.sh"], ["scripts/armor_ddns.sh", "scripts/armor_ddns.sh"], ["scripts/armor_mqtt_tls.sh", "scripts/armor_mqtt_tls.sh"], ["scripts/VERSION", "scripts/VERSION"]]'
+          PARTS: '[["scripts/armor_admin_agent.py", "scripts/armor_admin_agent.py"], ["scripts/armor_maintenance_agent.py", "scripts/armor_maintenance_agent.py"], ["scripts/armor_update_bundle.py", "scripts/armor_update_bundle.py"], ["scripts/mqtt_identity.sh", "scripts/mqtt_identity.sh"], ["scripts/armor_server.acl", "scripts/armor_server.acl"], ["scripts/backup_data.sh", "scripts/backup_data.sh"], ["scripts/armor_wireguard.sh", "scripts/armor_wireguard.sh"], ["scripts/armor_ddns.sh", "scripts/armor_ddns.sh"], ["scripts/armor_mqtt_tls.sh", "scripts/armor_mqtt_tls.sh"], ["scripts/VERSION", "scripts/VERSION"]]'
           REQUIRED: '["scripts/armor_maintenance_agent.py", "scripts/VERSION"]'
         run: |
           set -euo pipefail

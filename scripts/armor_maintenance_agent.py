@@ -27,6 +27,7 @@ import hashlib
 import hmac
 import http.client
 import http.server
+import importlib.util
 import json
 import os
 import re
@@ -85,6 +86,10 @@ COMPONENTS: dict[str, dict[str, object]] = {
     "devops": {"repo": "ARMOR-DEVOPS", "kind": "scripts", "target": "bin", "service": "armor-admin", "description": "The helper scripts: the admin agent, the broker accounts and the backup"},
 }
 ORDER = ["server", "studio", "network", "ai", "voice", "devops"]
+# The files of the helper scripts a `devops` package puts in bin/.
+SCRIPT_FILES = ("armor_admin_agent.py", "armor_maintenance_agent.py", "armor_update_bundle.py", "mqtt_identity.sh", "armor_server.acl", "backup_data.sh", "armor_wireguard.sh", "armor_ddns.sh", "armor_mqtt_tls.sh", "VERSION")
+# Release folders that are never pruned while an update from a signed file runs: they are what it goes back to.
+PRUNE_PROTECT: set[Path] = set()
 
 
 class Refused(Exception):
@@ -643,7 +648,7 @@ def prune_old(folder: Path, prefix: str = "", protect: tuple[Path, ...] = ()) ->
     The newest is the one with the latest NAME (they are named by the time they were made): the time of modification cannot be trusted, because a release folder is a copy of
     the one before and a copy keeps the old time, so the folder just made looked the oldest of all and was the one removed. A folder in `protect` (the one `current` points to) is never removed."""
     try:
-        keep = {path.resolve() for path in protect}
+        keep = {path.resolve() for path in protect} | PRUNE_PROTECT
         entries = sorted((entry for entry in folder.iterdir() if entry.is_dir() and entry.name.startswith(prefix)), key=lambda entry: entry.name)
         for entry in entries[:-KEEP_OLD]:
             if entry.resolve() not in keep:
@@ -781,6 +786,10 @@ def install_release_dir(job: Job, component: str, staged: Path, version: str) ->
     current = (PREFIX / "current").resolve()
     stamp = time.strftime("%Y%m%d-%H%M%S")
     target = PREFIX / "releases" / stamp
+    number = 1
+    while target.exists():                       # two releases made in the same second (an update from a signed file installs one program right after another)
+        target = PREFIX / "releases" / f"{stamp}-{number}"
+        number += 1
     job.step("install", "running", 5)
     job.say(f"making the release folder {target.name} from {current.name}")
     shutil.copytree(current, target, symlinks=True, copy_function=link_or_copy)
@@ -847,8 +856,9 @@ def install_release_dir(job: Job, component: str, staged: Path, version: str) ->
     return {"previous": previous, "release": target.name}
 
 
-def replace_tree(job: Job, component: str, staged: Path) -> dict[str, object]:
-    """A Python service or the helper scripts: a copy of what is there is kept, the new files go in, the service is restarted and looked at."""
+def replace_tree(job: Job, component: str, staged: Path, defer_restart: bool = False) -> dict[str, object]:
+    """A Python service or the helper scripts: a copy of what is there is kept, the new files go in, the service is restarted and looked at.
+    `defer_restart` (the helper scripts inside an update from a signed file) puts the files in and leaves every restart to the caller."""
     info = COMPONENTS[component]
     unit = str(info["service"])
     kind = str(info["kind"])
@@ -883,7 +893,7 @@ def replace_tree(job: Job, component: str, staged: Path) -> dict[str, object]:
         scripts = staged / "scripts"
         if not scripts.is_dir():
             raise Refused(422, "bad_archive")
-        for name in ("armor_admin_agent.py", "armor_maintenance_agent.py", "mqtt_identity.sh", "armor_server.acl", "backup_data.sh", "armor_wireguard.sh", "armor_ddns.sh", "armor_mqtt_tls.sh", "VERSION"):
+        for name in SCRIPT_FILES:
             source = scripts / name
             if not source.exists():
                 continue
@@ -894,6 +904,10 @@ def replace_tree(job: Job, component: str, staged: Path) -> dict[str, object]:
             destination.chmod(0o755 if name.endswith((".py", ".sh")) else 0o644)
     job.step("install", "done")
     job.step("restart", "running", 10)
+    if defer_restart:
+        job.step("restart", "done")
+        job.step("check", "skipped")
+        return {"backup": backup.name}
     if component == "devops":
         job.say("the helper scripts are in; the services that run them restart in a moment")
         subprocess.run(["systemd-run", "--on-active=4", SYSTEMCTL, "restart", unit, "armor-maintenance"], capture_output=True, check=False)
@@ -1941,7 +1955,7 @@ def updater_apply(data: dict[str, object]) -> Job:
 #                                 must bring a current six-digit code in X-Armor-Maint-Totp (401 totp_required / totp_invalid); a code is good once (no replay)
 SENSITIVE_ROUTES = {
     ("POST", ("console", "run")), ("POST", ("system", "reboot")), ("POST", ("system", "upgrade")), ("POST", ("system", "auto-updates")), ("POST", ("staging",)),
-    ("POST", ("remote", "wireguard", "setup")), ("POST", ("remote", "ddns", "setup")), ("POST", ("updater", "apply")),
+    ("POST", ("remote", "wireguard", "setup")), ("POST", ("remote", "ddns", "setup")), ("POST", ("updater", "apply")), ("POST", ("bundle", "install")),
 }
 
 def sensitive_extended() -> bool:
@@ -2092,6 +2106,36 @@ def guard_sensitive(method: str, parts: list[str], credentials: tuple[int, int, 
         totp_cleared()
 
 
+# ---- updating from one signed file, without GitHub (armor_update_bundle.py) -----------------------------------------------------------------------
+
+def bundles() -> Any:
+    """The module that does it, from the folder this program is in; a machine whose scripts do not have it yet says so."""
+    loaded = sys.modules.get("armor_update_bundle")
+    if loaded is not None:
+        return loaded
+    source = Path(__file__).resolve().parent / "armor_update_bundle.py"
+    spec = importlib.util.spec_from_file_location("armor_update_bundle", source)
+    if not source.is_file() or spec is None or spec.loader is None:
+        raise Refused(503, "bundle_unavailable")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules["armor_update_bundle"] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def recover_bundle() -> None:
+    """At start: an update from a file that was cut (power, a killed process) is undone."""
+    try:
+        with WORK:
+            outcome = bundles().recover(sys.modules[__name__])
+        if outcome:
+            print(f"armor-maintenance: an update from a file had not ended: {outcome}", flush=True)
+    except Refused:
+        pass
+    except Exception as error:                                # the helper must come up whatever is in that folder
+        print(f"armor-maintenance: could not look at the last update from a file: {type(error).__name__}", file=sys.stderr, flush=True)
+
+
 class Handler(http.server.BaseHTTPRequestHandler):
     server_version = "armor-maint"
     token = ""
@@ -2240,6 +2284,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 if result.returncode != 0:
                     raise helper_failed(result)
                 self.reply(200, {"ok": True, **remote_state()})
+            elif method == "GET" and parts == ["bundle"]:
+                self.reply(200, bundles().view(sys.modules[__name__]))
+            elif method == "POST" and parts == ["bundle", "plan"]:
+                self.reply(200, bundles().plan(sys.modules[__name__]))
+            elif method == "POST" and parts == ["bundle", "install"]:
+                self.reply(202, bundles().install(sys.modules[__name__], self.body()).view())
             elif method == "GET" and parts == ["updater"]:
                 self.reply(200, updater_state())
             elif method == "POST" and parts == ["updater", "preview"]:
@@ -2261,7 +2311,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def do_POST(self) -> None: self.route("POST")
 
 
-class UnixServer(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
+# Windows has no Unix sockets: the helper never serves there, but the tool that makes the update files reads this module on the maintainer's computer for its signature check.
+_UNIX_SERVER: Any = getattr(socketserver, "UnixStreamServer", socketserver.TCPServer)
+
+
+class UnixServer(socketserver.ThreadingMixIn, _UNIX_SERVER):
     daemon_threads = True
 
     def get_request(self):                                  # type: ignore[no-untyped-def]
@@ -2282,6 +2336,7 @@ def serve(socket_path: str, token: str, group: str | None) -> None:
         os.chown(socket_path, 0, grp.getgrnam(group).gr_gid)
     print(f"armor-maintenance {AGENT_VERSION} listening on {socket_path} (console {'ON' if CONSOLE_ENABLED else 'off'})", flush=True)
     auto_provision()
+    threading.Thread(target=recover_bundle, daemon=True).start()
     threading.Thread(target=auto_loop, daemon=True).start()
     try:
         server.serve_forever()

@@ -397,7 +397,8 @@ if [[ "$WITH_MAINT" -eq 1 ]]; then
   # The way in from outside the house (Studio asks the helper to set up the VPN and the dynamic DNS name with these two; they do nothing until it does).
   # (armor_mqtt_tls.sh is the optional encrypted door of the broker, port 8883; it does nothing until it is run.)
   # (armor_lan_cert.py is the local certificate authority the administration helper orders; off until its settings file enables it.)
-  for helper in armor_wireguard.sh armor_ddns.sh armor_mqtt_tls.sh armor_lan_cert.py; do [[ -f "$RELEASE_DIR/scripts/$helper" ]] && install -m 0755 -o root -g root "$RELEASE_DIR/scripts/$helper" "$PREFIX/bin/$helper"; done
+  # (armor_update_bundle.py is the update from one signed file, without GitHub; it does nothing until armor.maint.env says ARMOR_MAINT_BUNDLE=1.)
+  for helper in armor_wireguard.sh armor_ddns.sh armor_mqtt_tls.sh armor_lan_cert.py armor_update_bundle.py; do [[ -f "$RELEASE_DIR/scripts/$helper" ]] && install -m 0755 -o root -g root "$RELEASE_DIR/scripts/$helper" "$PREFIX/bin/$helper"; done
   if [[ -f "$RELEASE_DIR/armor.project.json" ]]; then
     sed -n 's/^[[:space:]]*"version"[[:space:]]*:[[:space:]]*"\([0-9.]*\)".*/\1/p' "$RELEASE_DIR/armor.project.json" | head -1 >"$PREFIX/bin/VERSION" || true
     chmod 0644 "$PREFIX/bin/VERSION"

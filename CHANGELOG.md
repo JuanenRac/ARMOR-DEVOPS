@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The machine can be updated from one signed file, without GitHub:** `scripts/update_bundle.py` makes and signs the file on the computer of the maintainer with the key of the releases, and the maintenance helper (`scripts/armor_update_bundle.py`) takes it from the server. Before anything is unpacked it checks the size, the free space, the signature of the list, the size and hash of every file, the signature of every package and that nothing leaves its folder; it says which program goes from which version to which and installs nothing until asked. If anything fails, or a service that was well is not well afterwards, every program of the file goes back, also after a cut by a power loss or when the new helper itself does not stay up. An older version needs to be confirmed. Off unless `armor.maint.env` says `ARMOR_MAINT_BUNDLE=1`; the way through GitHub is unchanged. See `docs/UPDATE_FROM_A_FILE.md`.
+- Two releases of the server or Studio made within the same second no longer collide: the second folder gets a number.
 - **The broker lets the server ask a solar node for the history a battery keeps itself:** the rules of the server get `topic write armor/solar/+/history/command`, and a solar node made from now on reads that request and writes its answer (the table of roles is the one of the shared repository). The rules already written on a machine change when the installer is run again.
 
 ## [0.8.0.1] - Optional HTTPS in the installer, helper fixes and tests
