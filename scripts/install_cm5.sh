@@ -37,6 +37,8 @@ WITH_MAINT=0
 MQTT_PORT_GIVEN=0
 WITH_VOICE=0
 WITH_NETWORK=0
+LOW_PRIORITY_ALL=0
+SHARED_USER=0
 NETWORK_NODE_ID=""
 WITH_AI=0
 AI_IP_RESTRICT=""     # on | off | empty (an upgrade keeps what the install had)
@@ -85,6 +87,9 @@ Usage: install_cm5.sh --public-host HOST [--apply] [--server-port N] [--studio-p
   --no-https     switch those HTTPS listeners off again
   --server-https-port, --studio-https-port   their ports
   --bind         address all services listen on (default ${BIND_ADDRESS})
+  --low-priority run the server and the broker behind the other software of this machine too (by default only the observation, voice and network services go behind)
+  --shared-user  run the voice, observation and network services as the same user as the server, as earlier versions did (by default each has a user of its own that cannot
+                 read the server's secrets or data, nor reach the administration helper)
   --prefix       install directory (default ${PREFIX})
 EOF
 }
@@ -109,6 +114,8 @@ while [[ $# -gt 0 ]]; do
     --with-maintenance) WITH_MAINT=1; shift ;;
     --with-voice) WITH_VOICE=1; shift ;;
     --with-network) WITH_NETWORK=1; shift ;;
+    --low-priority) LOW_PRIORITY_ALL=1; shift ;;
+    --shared-user) SHARED_USER=1; shift ;;
     --network-node-id) NETWORK_NODE_ID="${2:-}"; shift 2 ;;
     --with-ai) WITH_AI=1; shift ;;
     --ai-ip-restrict) AI_IP_RESTRICT="${2:-}"; shift 2 ;;
@@ -296,8 +303,23 @@ if ! id "$SERVICE_USER" >/dev/null 2>&1; then
   say "creating system user $SERVICE_USER"
   useradd --system --home-dir "$PREFIX" --shell /usr/sbin/nologin --no-create-home "$SERVICE_USER"
 fi
-install -d -o root -g "$SERVICE_USER" -m 0750 "$PREFIX" "$PREFIX/etc"
-install -d -o "$SERVICE_USER" -g "$SERVICE_USER" -m 0750 "$PREFIX/releases" "$PREFIX/data" "$PREFIX/.npm"
+# The voice, observation and network services read hostile input (sound, camera pictures, whatever is on the network). Each runs as a user of its own: it is not in the group that
+# reads the settings and the secrets, the server's data is closed to it and so is the socket of the administration helper, which runs as root.
+VOICE_USER="$SERVICE_USER"; AI_USER="$SERVICE_USER"; NETWORK_USER="$SERVICE_USER"
+if [[ "$SHARED_USER" -eq 0 ]]; then
+  VOICE_USER="$SERVICE_USER-voice"; AI_USER="$SERVICE_USER-ai"; NETWORK_USER="$SERVICE_USER-net"
+  for own in "$VOICE_USER" "$AI_USER" "$NETWORK_USER"; do
+    if ! id "$own" >/dev/null 2>&1; then
+      say "creating system user $own"
+      useradd --system --user-group --home-dir /nonexistent --shell /usr/sbin/nologin --no-create-home "$own"
+    fi
+  done
+fi
+# 0751: those users pass through to their own code and folder, and can list nothing
+install -d -o root -g "$SERVICE_USER" -m 0751 "$PREFIX"
+install -d -o root -g "$SERVICE_USER" -m 0750 "$PREFIX/etc"
+install -d -o "$SERVICE_USER" -g "$SERVICE_USER" -m 0750 "$PREFIX/releases" "$PREFIX/.npm"
+install -d -o "$SERVICE_USER" -g "$SERVICE_USER" -m 0751 "$PREFIX/data"
 
 say "installing release $STAMP"
 install -d -o "$SERVICE_USER" -g "$SERVICE_USER" -m 0750 "$RELEASE" "$RELEASE/server" "$RELEASE/studio"
@@ -483,7 +505,8 @@ if [[ "$WITH_NETWORK" -eq 1 ]]; then
   for extra in pyproject.toml armor.project.json; do [[ ! -f "$RELEASE_DIR/network/$extra" ]] || cp "$RELEASE_DIR/network/$extra" "$NETWORK_APP/$extra"; done
   find "$NETWORK_APP" -name __pycache__ -prune -exec rm -rf {} + 2>/dev/null || true
   chown -R root:root "$NETWORK_APP"; chmod -R u=rwX,go=rX "$NETWORK_APP"
-  install -d -o "$SERVICE_USER" -g "$SERVICE_USER" -m 0750 "$PREFIX/data/network-watch"
+  install -d -o "$NETWORK_USER" -g "$NETWORK_USER" -m 0750 "$PREFIX/data/network-watch"
+  chown -R "$NETWORK_USER:$NETWORK_USER" "$PREFIX/data/network-watch"   # what an earlier installation left there changes hands
   # The watcher gets ITS OWN token, derived from the ingest token the way the server derives it: a saved login for `inspect` is only handed to the node that has it, and the process
   # that reads hostile data from the network never sees the other secrets of the server.
   INGEST_TOKEN="$(sed -n 's/^ARMOR_INGEST_TOKEN=//p' "$ENV_FILE" | head -1)"
@@ -569,11 +592,15 @@ RestrictNamespaces=true
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
 CapabilityBoundingSet=
 SystemCallArchitectures=native
-UMask=0077
-# The bench must never take resources from the software it shares the machine with.
-Nice=10
+UMask=0077"
+
+# Who goes first when the machine is busy. The server (the alarm) and the broker run at the normal priority; the observation, voice and network services, which can load the
+# processor on their own, go behind. With --low-priority everything goes behind, for a machine shared with software that matters more.
+LOW_PRIORITY="Nice=10
 CPUWeight=20
 IOWeight=20"
+CORE_PRIORITY=""
+if [[ "$LOW_PRIORITY_ALL" -eq 1 ]]; then CORE_PRIORITY="$LOW_PRIORITY"; fi
 
 cat >/etc/systemd/system/armor-server.service <<EOF
 [Unit]
@@ -600,6 +627,7 @@ MemoryMax=$SERVER_MEMORY
 TasksMax=128
 ReadWritePaths=$PREFIX/data
 $HARDENING
+$CORE_PRIORITY
 # The machine monitor reads /proc/stat, meminfo, cpuinfo, net and mounts, which ProcSubset=pid hides; the processes of others stay invisible (ProtectProc).
 ProcSubset=all
 
@@ -626,6 +654,7 @@ RestartSec=3
 MemoryMax=96M
 TasksMax=32
 $HARDENING
+$CORE_PRIORITY
 
 [Install]
 WantedBy=multi-user.target
@@ -651,6 +680,7 @@ MemoryMax=96M
 TasksMax=64
 ReadWritePaths=$PREFIX/data/mqtt
 $HARDENING
+$CORE_PRIORITY
 
 [Install]
 WantedBy=multi-user.target
@@ -679,8 +709,9 @@ Wants=armor-server.service
 
 [Service]
 Type=simple
-User=$SERVICE_USER
-Group=$SERVICE_USER
+User=$AI_USER
+Group=$AI_USER
+InaccessiblePaths=-/run/armor-admin.sock -/run/armor-maint.sock
 Environment=PYTHONPATH=$PREFIX/ai
 Environment=ARMOR_AI_SERVER_URL=$SCHEME://$LOCAL_HOST:$SERVER_PORT
 EnvironmentFile=$PREFIX/etc/armor.ai.env
@@ -690,6 +721,7 @@ RestartSec=5
 MemoryMax=96M
 TasksMax=32
 $HARDENING
+$LOW_PRIORITY
 ${AI_IP_LINES}
 
 [Install]
@@ -706,8 +738,9 @@ Before=armor-server.service
 
 [Service]
 Type=simple
-User=$SERVICE_USER
-Group=$SERVICE_USER
+User=$VOICE_USER
+Group=$VOICE_USER
+InaccessiblePaths=-/run/armor-admin.sock -/run/armor-maint.sock
 Environment=PYTHONPATH=$PREFIX/voice
 EnvironmentFile=$PREFIX/etc/armor.voice.env
 EnvironmentFile=$PREFIX/etc/armor.voice.secret
@@ -720,6 +753,7 @@ RestartSec=3
 MemoryMax=256M
 TasksMax=64
 $HARDENING
+$LOW_PRIORITY
 
 [Install]
 WantedBy=multi-user.target
@@ -736,8 +770,9 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-User=$SERVICE_USER
-Group=$SERVICE_USER
+User=$NETWORK_USER
+Group=$NETWORK_USER
+InaccessiblePaths=-/run/armor-admin.sock -/run/armor-maint.sock
 Environment=PYTHONPATH=$PREFIX/apps/ARMOR-NETWORK/src
 EnvironmentFile=$PREFIX/etc/armor.network-node.env
 ExecStart=$(command -v python3) -m armor_network watch --node-id $NETWORK_NODE_ID --server-url $SCHEME://$LOCAL_HOST:$SERVER_PORT --data-dir $PREFIX/data/network-watch
@@ -760,6 +795,7 @@ RestrictSUIDSGID=true
 CapabilityBoundingSet=CAP_NET_RAW
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
 SystemCallArchitectures=native
+$LOW_PRIORITY
 
 [Install]
 WantedBy=multi-user.target

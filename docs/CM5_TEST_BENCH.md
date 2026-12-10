@@ -21,6 +21,10 @@ touching anything else on the machine. This is a test bench, not the Jetson depl
   kept across upgrades, and never prints them;
 * keeps the four newest releases and moves older ones aside instead of deleting them.
 
+## Users and priorities
+
+The server and the broker run as the user `armor`. The voice, observation and network services, which read hostile input (sound, camera pictures, whatever is on the network), run as `armor-voice`, `armor-ai` and `armor-net`: they are not in the group that reads the settings and the secrets, the data of the server is closed to them and so is the socket of the administration helper. `--shared-user` keeps them all as `armor`, as before. These three services also run behind the server when the processor is busy; `--low-priority` puts the server and the broker behind as well, for a machine shared with software that matters more. Neither has been tried on the CM5.
+
 ## Deploy
 
 From the computer that has the source:

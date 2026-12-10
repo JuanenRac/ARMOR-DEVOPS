@@ -3,8 +3,8 @@
 # Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
 #
 # It puts the design of docs/SECURITY_BASELINE.md into rules for the machine that runs the server, the broker and Studio:
-#   - the broker's port is reachable only from the FIELD network (the nodes) and from this machine: never from the clients' network, never from the Internet;
-#   - the server's and Studio's ports are reachable only from the CLIENTS' network (and this machine), when --clients is given;
+#   - the broker's ports (the plain one and the encrypted one of armor_mqtt_tls.sh) are reachable only from the FIELD network (the nodes) and from this machine: never from the clients' network, never from the Internet;
+#   - the server's and Studio's ports, and the port the panels of the nodes are served from, are reachable only from the CLIENTS' network (and this machine), when --clients is given;
 #   - with --field-http (off unless given) the SERVER's port is also reachable from the FIELD network, for the nodes that report over HTTP instead of the broker; Studio's never is.
 # The rules live in ONE table of their own (inet armor_core) that only ever mentions A.R.M.O.R.'s ports and has an "accept" policy: everything else on the
 # machine (SSH, another project's ports, DNS...) is left exactly as it was. The default ports are the ones install_cm5.sh uses. The rules act on the machine's
@@ -21,13 +21,13 @@
 #                                                                                                     one); --dry-run prints the new rules and changes nothing
 #   firewall_core.sh status                                                                         # the table as loaded
 #
-# Options: --field CIDR (required except for revert/status/confirm), --clients CIDR (repeatable), --field-http (let the field network reach the server's port; it only matters with --clients, without which that port is open anyway), --mqtt-port N (18883), --server-port N (18080), --studio-port N (18081),
+# Options: --field CIDR (required except for revert/status/confirm), --clients CIDR (repeatable), --field-http (let the field network reach the server's port; it only matters with --clients, without which that port is open anyway), --mqtt-port N (18883), --mqtt-tls-port N (8883), --server-port N (18080), --studio-port N (18081), --panel-port N (18082),
 #          --trust-iface NAME (repeatable: an interface whose traffic is accepted, e.g. a Docker bridge), --table NAME (armor_core).
 # IPv4 networks only. Nothing here has been run on the CM5.
 set -euo pipefail
 
 TABLE="armor_core"
-MQTT_PORT="18883"; SERVER_PORT="18080"; STUDIO_PORT="18081"; HTTPS_PORTS="18443, 18444"
+MQTT_PORT="18883"; MQTT_TLS_PORT="8883"; SERVER_PORT="18080"; STUDIO_PORT="18081"; PANEL_PORT="18082"; HTTPS_PORTS="18443, 18444"
 FIELD=(); CLIENTS=(); IFACES=()
 ROLLBACK=0; PERSIST=0; FIELD_HTTP=0; DRY_RUN=0; STATE=""
 CONF_DIR="${ARMOR_FIREWALL_DIR:-/etc/armor}"; CONF_FILE="$CONF_DIR/firewall.nft"; OPTIONS_FILE="$CONF_DIR/firewall.options"; UNIT="armor-firewall"; ROLLBACK_UNIT="armor-firewall-rollback"
@@ -61,6 +61,8 @@ while [[ $# -gt 0 ]]; do
     --field) valid_cidr "${2:-}" || fail "--field wants an IPv4 network like 192.168.0.0/24, not '${2:-}'"; FIELD+=("$2"); shift 2 ;;
     --clients) valid_cidr "${2:-}" || fail "--clients wants an IPv4 network like 192.168.0.0/24, not '${2:-}'"; CLIENTS+=("$2"); shift 2 ;;
     --mqtt-port) valid_port "${2:-}" || fail "--mqtt-port wants a port number"; MQTT_PORT="$2"; shift 2 ;;
+    --mqtt-tls-port) valid_port "${2:-}" || fail "--mqtt-tls-port wants a port number"; MQTT_TLS_PORT="$2"; shift 2 ;;
+    --panel-port) valid_port "${2:-}" || fail "--panel-port wants a port number"; PANEL_PORT="$2"; shift 2 ;;
     --server-port) valid_port "${2:-}" || fail "--server-port wants a port number"; SERVER_PORT="$2"; shift 2 ;;
     --studio-port) valid_port "${2:-}" || fail "--studio-port wants a port number"; STUDIO_PORT="$2"; shift 2 ;;
     --trust-iface) valid_name "${2:-}" || fail "--trust-iface wants an interface name"; IFACES+=("$2"); shift 2 ;;
@@ -78,6 +80,8 @@ joined() { local IFS=,; echo "$*"; }
 ruleset() {
   [[ ${#FIELD[@]} -gt 0 ]] || fail "the field network is required (--field 192.168.0.0/24): without it the broker would be closed to the nodes"
   [[ "$MQTT_PORT" != "$SERVER_PORT" && "$MQTT_PORT" != "$STUDIO_PORT" && "$SERVER_PORT" != "$STUDIO_PORT" ]] || fail "the three ports must differ"
+  local broker="$MQTT_PORT, $MQTT_TLS_PORT" web="$SERVER_PORT, $STUDIO_PORT, $PANEL_PORT"
+  [[ "$MQTT_TLS_PORT" != "$MQTT_PORT" && ", $web, " != *", $MQTT_TLS_PORT, "* && ", $web, " != *", $MQTT_PORT, "* && "$PANEL_PORT" != "$SERVER_PORT" && "$PANEL_PORT" != "$STUDIO_PORT" ]] || fail "the ports must differ"
   local field clients
   field="$(joined "${FIELD[@]}")"
   echo "# A.R.M.O.R. host firewall (ARMOR-DEVOPS scripts/firewall_core.sh). Only A.R.M.O.R.'s own ports are mentioned; the policy accepts everything else."
@@ -88,18 +92,18 @@ ruleset() {
   echo "    iifname \"lo\" accept"
   local iface
   for iface in "${IFACES[@]+"${IFACES[@]}"}"; do echo "    iifname \"$iface\" accept"; done
-  echo "    # the broker: the nodes of the field network, and this machine"
-  echo "    tcp dport $MQTT_PORT ip saddr { $field } accept"
-  echo "    tcp dport $MQTT_PORT counter drop"
+  echo "    # the broker, plain and encrypted (nothing listens on the second one until armor_mqtt_tls.sh sets it up): the nodes of the field network, and this machine"
+  echo "    tcp dport { $broker } ip saddr { $field } accept"
+  echo "    tcp dport { $broker } counter drop"
   if [[ ${#CLIENTS[@]} -gt 0 ]]; then
     clients="$(joined "${CLIENTS[@]}")"
-    echo "    # the server and Studio: the clients' network, and this machine"
-    echo "    tcp dport { $SERVER_PORT, $STUDIO_PORT } ip saddr { $clients } accept"
+    echo "    # the server, Studio and the panels of the nodes: the clients' network, and this machine"
+    echo "    tcp dport { $web } ip saddr { $clients } accept"
     if (( FIELD_HTTP )); then
       echo "    # --field-http: the nodes of the field network may also report to the server over HTTP (Studio stays closed to them)"
       echo "    tcp dport $SERVER_PORT ip saddr { $field } accept"
     fi
-    echo "    tcp dport { $SERVER_PORT, $STUDIO_PORT } counter drop"
+    echo "    tcp dport { $web } counter drop"
     echo "    # their optional HTTPS listeners: the clients' network only (nothing listens there while the option is off)"
     echo "    tcp dport { $HTTPS_PORTS } ip saddr { $clients } accept"
     echo "    tcp dport { $HTTPS_PORTS } counter drop"

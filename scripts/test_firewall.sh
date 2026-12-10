@@ -16,10 +16,15 @@ refused() { local out; out="$("$FW" "$@" 2>&1)"; local code=$?; [[ $code -eq 2 ]
 RULES="$("$FW" print --field 192.168.0.0/24 --clients 192.168.10.0/24 --clients 10.8.0.0/24)"
 expect_in  "$RULES" "table inet armor_core {"
 expect_in  "$RULES" "policy accept;"
-expect_in  "$RULES" "tcp dport 18883 ip saddr { 192.168.0.0/24 } accept"
-expect_in  "$RULES" "tcp dport 18883 counter drop"
-expect_in  "$RULES" "tcp dport { 18080, 18081 } ip saddr { 192.168.10.0/24,10.8.0.0/24 } accept"
-expect_in  "$RULES" "tcp dport { 18080, 18081 } counter drop"
+expect_in  "$RULES" "tcp dport { 18883, 8883 } ip saddr { 192.168.0.0/24 } accept"
+expect_in  "$RULES" "tcp dport { 18883, 8883 } counter drop"
+expect_in  "$RULES" "tcp dport { 18080, 18081, 18082 } ip saddr { 192.168.10.0/24,10.8.0.0/24 } accept"
+expect_in  "$RULES" "tcp dport { 18080, 18081, 18082 } counter drop"
+# the encrypted door of the broker is never open to the clients, and its number can be changed
+expect_out "$RULES" "8883 } ip saddr { 192.168.10.0/24"
+expect_in  "$("$FW" print --field 192.168.0.0/24 --mqtt-tls-port 9883 --panel-port 9000 --clients 192.168.10.0/24)" "tcp dport { 18883, 9883 } counter drop"
+refused print --field 192.168.0.0/24 --mqtt-tls-port 18080
+refused print --field 192.168.0.0/24 --mqtt-tls-port notaport
 expect_in  "$RULES" "tcp dport { 18443, 18444 } ip saddr { 192.168.10.0/24,10.8.0.0/24 } accept"
 expect_in  "$RULES" "tcp dport { 18443, 18444 } counter drop"
 expect_in  "$RULES" "iifname \"lo\" accept"
@@ -32,8 +37,8 @@ expect_out "$RULES" "dport 1883"
 
 # without --clients the server and Studio stay open (the login protects them): only the broker is closed
 OPEN="$("$FW" print --field 192.168.0.0/24)"
-expect_in  "$OPEN" "tcp dport 18883 counter drop"
-expect_out "$OPEN" "tcp dport { 18080, 18081 }"
+expect_in  "$OPEN" "tcp dport { 18883, 8883 } counter drop"
+expect_out "$OPEN" "tcp dport { 18080, 18081, 18082 }"
 
 # --field-http is off unless given: the field network never reaches the server's port by itself
 expect_out "$RULES" "tcp dport 18080 ip saddr { 192.168.0.0/24 }"
@@ -41,15 +46,15 @@ expect_out "$RULES" "tcp dport 18080 ip saddr { 192.168.0.0/24 }"
 HTTP="$("$FW" print --field 192.168.0.0/24 --clients 192.168.10.0/24 --field-http)"
 expect_in  "$HTTP" "tcp dport 18080 ip saddr { 192.168.0.0/24 } accept"
 expect_out "$HTTP" "tcp dport 18081 ip saddr { 192.168.0.0/24 }"
-expect_in  "$HTTP" "tcp dport { 18080, 18081 } counter drop"
+expect_in  "$HTTP" "tcp dport { 18080, 18081, 18082 } counter drop"
 [[ "$(grep -n 'tcp dport 18080 ip saddr { 192.168.0.0/24 } accept' <<<"$HTTP" | cut -d: -f1)" -lt "$(grep -n 'counter drop' <<<"$HTTP" | tail -1 | cut -d: -f1)" ]] && ok || bad "the field rule must come before the drop"
 # without --clients there is nothing to open: the server is open anyway
 expect_out "$("$FW" print --field 192.168.0.0/24 --field-http)" "tcp dport 18080 ip saddr"
 
 # other ports, a trusted interface, more than one field network
 OTHER="$("$FW" print --field 192.168.0.0/24 --field 172.16.5.0/28 --mqtt-port 28883 --server-port 28080 --studio-port 28081 --clients 10.0.0.0/8 --trust-iface docker0)"
-expect_in  "$OTHER" "tcp dport 28883 ip saddr { 192.168.0.0/24,172.16.5.0/28 } accept"
-expect_in  "$OTHER" "tcp dport { 28080, 28081 } ip saddr { 10.0.0.0/8 } accept"
+expect_in  "$OTHER" "tcp dport { 28883, 8883 } ip saddr { 192.168.0.0/24,172.16.5.0/28 } accept"
+expect_in  "$OTHER" "tcp dport { 28080, 28081, 18082 } ip saddr { 10.0.0.0/8 } accept"
 expect_in  "$OTHER" "iifname \"docker0\" accept"
 expect_out "$OTHER" "18883"
 
@@ -81,10 +86,10 @@ printf '%s
 ' --field 192.168.0.0/24 --clients 192.168.10.0/24 --mqtt-port 18883 > "$OPTS/firewall.options"
 ON="$(ARMOR_FIREWALL_DIR="$OPTS" "$FW" field-http on --dry-run)"
 expect_in  "$ON" "tcp dport 18080 ip saddr { 192.168.0.0/24 } accept"
-expect_in  "$ON" "tcp dport { 18080, 18081 } ip saddr { 192.168.10.0/24 } accept"
+expect_in  "$ON" "tcp dport { 18080, 18081, 18082 } ip saddr { 192.168.10.0/24 } accept"
 OFF="$(ARMOR_FIREWALL_DIR="$OPTS" "$FW" field-http off --dry-run)"
 expect_out "$OFF" "tcp dport 18080 ip saddr { 192.168.0.0/24 } accept"
-expect_in  "$OFF" "tcp dport 18883 ip saddr { 192.168.0.0/24 } accept"
+expect_in  "$OFF" "tcp dport { 18883, 8883 } ip saddr { 192.168.0.0/24 } accept"
 printf '%s
 ' --field 192.168.0.0/24 --clients 192.168.10.0/24 --field-http > "$OPTS/firewall.options"
 TWICE="$(ARMOR_FIREWALL_DIR="$OPTS" "$FW" field-http on --dry-run)"

@@ -18,6 +18,26 @@ class InstallUnitsTest(unittest.TestCase):
         self.assertGreater(lines.index("ProcSubset=all"), lines.index("$HARDENING"))  # the later line wins in systemd
         self.assertIn("ProtectProc=invisible", SCRIPT.splitlines())
 
+    def test_the_services_that_read_hostile_input_run_as_users_of_their_own(self):
+        for name, user in (("armor-voice.service", "$VOICE_USER"), ("armor-server-ai.service", "$AI_USER"), ("armor-network.service", "$NETWORK_USER")):
+            lines = unit(name).splitlines()
+            self.assertIn(f"User={user}", lines, name)
+            self.assertIn(f"Group={user}", lines, name)
+            self.assertNotIn("SERVICE_USER", "\n".join(line for line in lines if line.startswith(("User=", "Group=", "SupplementaryGroups="))), name)
+            self.assertIn("InaccessiblePaths=-/run/armor-admin.sock -/run/armor-maint.sock", lines, name)
+        self.assertIn('VOICE_USER="$SERVICE_USER-voice"; AI_USER="$SERVICE_USER-ai"; NETWORK_USER="$SERVICE_USER-net"', SCRIPT)
+        self.assertIn('install -d -o root -g "$SERVICE_USER" -m 0750 "$PREFIX/etc"', SCRIPT)   # the secrets stay closed to them
+
+    def test_the_alarm_and_the_broker_are_not_put_behind(self):
+        for name in ("armor-server.service", "armor-mosquitto.service"):
+            lines = unit(name).splitlines()
+            self.assertIn("$CORE_PRIORITY", lines, name)
+            self.assertNotIn("$LOW_PRIORITY", lines, name)
+        for name in ("armor-voice.service", "armor-server-ai.service", "armor-network.service"):
+            self.assertIn("$LOW_PRIORITY", unit(name).splitlines(), name)
+        hardening = SCRIPT[SCRIPT.index('HARDENING="'):SCRIPT.index('LOW_PRIORITY="')]
+        self.assertNotIn("Nice=", hardening)
+
     def test_studio_keeps_the_narrow_view_of_proc(self):
         self.assertNotIn("ProcSubset=all", unit("armor-studio.service").splitlines())
 
