@@ -21,7 +21,7 @@
   <img src="https://img.shields.io/badge/License-GPL%203.0--or--later-blue.svg" alt="GPL 3.0 or later">
   <img src="https://img.shields.io/badge/Deploy-Docker%20Compose-2496ed.svg" alt="Deploy">
   <img src="https://img.shields.io/badge/Bench-systemd-FFB020.svg" alt="Bench">
-  <img src="https://img.shields.io/badge/Tests-633-00E5FF.svg" alt="Tests">
+  <img src="https://img.shields.io/badge/Tests-661-00E5FF.svg" alt="Tests">
   <img src="https://img.shields.io/badge/Version-0.8.0.1-0f6cbd.svg" alt="Version">
   <img src="https://img.shields.io/badge/Maturity-established-2EA44F.svg" alt="Maturity">
 </p>
@@ -40,7 +40,7 @@
 | 成熟度 | 成熟 |
 | 角色 | 部署工具包：CM5 测试台安装器、发布包、两个助手、Compose 拓扑 |
 | 技术栈 | Bash、Python 3（标准库）、Docker Compose、Mosquitto、Caddy、nginx、systemd |
-| 测试 | 633 项：每个部分都有测试脚本（`scripts/test_*.sh` 和 `test_*.py`）；Compose 拓扑在 WSL 的 Docker 中构建并运行 |
+| 测试 | 661 项：每个部分都有测试脚本（`scripts/test_*.sh` 和 `test_*.py`）；Compose 拓扑在 WSL 的 Docker 中构建并运行 |
 | 契约 | 测试台端口：服务器 18080、Studio 18081、MQTT 18883（绝不用 1883）、语音 18090 |
 | 运行位置 | CM5 或可通过 SSH 访问的任何基于 Debian 的机器；容器拓扑需要带 Compose 的 Docker Engine |
 | 真实硬件 | 日常运行 CM5 测试台，在托管其他软件的真实 CM5 上；尚未在 Jetson 上 |
@@ -68,6 +68,7 @@
 * **维护助手**（`armor_maintenance_agent.py`）：从 GitHub 更新安装自身的组件（下载发布包，检查其 SHA-256，并带回滚地替换）、操作系统更新和可选的 root 控制台，全部从 Studio 的*更新*标签页驱动；控制台除非开启否则关闭。它保留最新的六份备份，磁盘接近写满时则更少（设置文件中的 `ARMOR_MAINT_MIN_FREE_MB`：默认 500，0 表示关闭）。
 * **管理代理**（`armor_admin_agent.py`）：唯一有特权的部分，只有一份封闭的服务、设置文件和代理账户列表，因此 Studio 从不需要 root。
 * **每个版本的包：**`scripts/package_component.py` 构建某个组件（Studio、服务器、网络、观察服务、语音网关、DevOps）的包，在旁边写入其 SHA-256，并作为 GitHub 发布版发布。
+* **无需 GitHub 更新：**`scripts/update_bundle.py` 生成包含新版本的已签名文件；管理员在 Studio 中上传，查看变更后点击安装。未签名的内容一律拒绝；若有服务不正常，所有程序会自动回退。默认关闭（[指南](docs/UPDATE_FROM_A_FILE_zho.md)）。
 * **Compose 拓扑：**每个节点一个身份并带 ACL 的非匿名 Mosquitto 代理（包括报警节点和服务器告诉它们的 Zigbee 防区）、服务器，以及位于代理 `/api/` 的 nginx 之后的 Studio；只有 Studio 对外发布，且在回环上。加固的容器、固定的镜像、内部核心网络和用于状态的命名卷。
 * **TLS：**可选的 `tls` Compose 配置在 Studio 前放置带自有本地证书颁发机构的 Caddy，并提供基于 TLS 的 Mosquitto 配置（[详情](docs/BACKUP_AND_TLS.md)）。
 * **核心机器的主机防火墙**（`scripts/firewall_core.sh`）：代理端口只对现场网络开放，服务器和 Studio 端口只对客户端网络开放（如果给出），放在不提及其他任何内容的独立表中。
@@ -175,7 +176,7 @@ scripts/backup_data.sh --data-dir <data> --out-dir <backups> --passphrase-file <
 | `test_compose.sh`  `validate-compose.sh` | Compose 拓扑及其 TLS 配置，在 WSL 的 Docker Engine 中构建并运行 |
 | `test_firewall.sh`  `test_install_plan.sh`  `test_mqtt_identity.sh`  `test_mqtt_tls.sh`  `test_tls_check.sh`  `test_wireguard.sh`  `test_ddns.sh` | 防火墙、安装器的计划、代理身份、TLS 上的 MQTT、TLS 检查、VPN 和动态域名 |
 
-Python 测试用 `python -m unittest discover -s scripts -p "test_*.py"` 运行；在 Windows 上需要 Unix 套接字的无法运行。脚本需要 Bash、WSL、Docker 或 root，须在 Linux 上运行。共有 633 个 Python 测试，另有 shell 测试，工作流 Coverage floor 把 `scripts/` 的覆盖率保持在下限之上；Project status 说明已运行的内容。GitHub Actions 在每次推送和拉取请求时运行 A.R.M.O.R. 基线：清单、版本、更新日志和 README 一致性的校验，然后是项目自身的构建和测试。
+Python 测试用 `python -m unittest discover -s scripts -p "test_*.py"` 运行；在 Windows 上需要 Unix 套接字的无法运行。脚本需要 Bash、WSL、Docker 或 root，须在 Linux 上运行。共有 661 个 Python 测试，另有 shell 测试，工作流 Coverage floor 把 `scripts/` 的覆盖率保持在下限之上；Project status 说明已运行的内容。GitHub Actions 在每次推送和拉取请求时运行 A.R.M.O.R. 基线：清单、版本、更新日志和 README 一致性的校验，然后是项目自身的构建和测试。
 
 ## 🏗️ 构建与发布
 
@@ -282,6 +283,7 @@ README 和文本提供英语、西班牙语、法语、意大利语、德语、�
 * [MQTT_TLS](docs/MQTT_TLS.md)：代理的加密入口（另有八种语言版）
 * [HTTPS_PAIRING](docs/HTTPS_PAIRING.md)：信任节点的证书（另有八种语言版）
 * [REMOTE_ACCESS](docs/REMOTE_ACCESS.md)：VPN、房子的域名和路由器，一步一步（另有八种语言版）
+* [UPDATE_FROM_A_FILE](docs/UPDATE_FROM_A_FILE.md)：无需 GitHub，用已签名文件更新设备（另有八种语言版）
 * [SIGNED_PACKAGES](docs/SIGNED_PACKAGES.md)：包的签名（另有八种语言版）
 * [能力矩阵：哪些已被证明，哪些没有](https://github.com/JuanenRac/ARMOR-DOCS/blob/main/docs/CAPABILITY_MATRIX.md)
 * [项目目录：版本以及各仓库之间如何相互依赖](https://github.com/JuanenRac/ARMOR-DOCS/blob/main/docs/PROJECT_CATALOG.md)

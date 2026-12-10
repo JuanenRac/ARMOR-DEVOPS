@@ -21,7 +21,7 @@
   <img src="https://img.shields.io/badge/License-GPL%203.0--or--later-blue.svg" alt="GPL 3.0 or later">
   <img src="https://img.shields.io/badge/Deploy-Docker%20Compose-2496ed.svg" alt="Deploy">
   <img src="https://img.shields.io/badge/Bench-systemd-FFB020.svg" alt="Bench">
-  <img src="https://img.shields.io/badge/Tests-633-00E5FF.svg" alt="Tests">
+  <img src="https://img.shields.io/badge/Tests-661-00E5FF.svg" alt="Tests">
   <img src="https://img.shields.io/badge/Version-0.8.0.1-0f6cbd.svg" alt="Version">
   <img src="https://img.shields.io/badge/Maturity-established-2EA44F.svg" alt="Maturity">
 </p>
@@ -40,7 +40,7 @@
 | Maturity | Established |
 | Role | Deployment kit: CM5 test bench installer, release packages, two helpers, Compose topology |
 | Stack | Bash, Python 3 (standard library), Docker Compose, Mosquitto, Caddy, nginx, systemd |
-| Tests | 633 tests: a test script for each part (`scripts/test_*.sh` and `test_*.py`); the Compose topology is built and run with Docker in WSL |
+| Tests | 661 tests: a test script for each part (`scripts/test_*.sh` and `test_*.py`); the Compose topology is built and run with Docker in WSL |
 | Contract | Ports of the bench: server 18080, Studio 18081, MQTT 18883 (never 1883), voice 18090 |
 | Runs on | A CM5 or any Debian-based machine reachable by SSH; Docker Engine with Compose for the container topology |
 | On real hardware | Runs the CM5 test bench in daily use, on a real CM5 that hosts other software; not yet on the Jetson |
@@ -68,6 +68,7 @@ Each line is one part of this repository and the light says how far it is today.
 * **The maintenance helper** (`armor_maintenance_agent.py`): the updates of the installation's own components from GitHub (it downloads the release package, checks its SHA-256 and swaps it in with a rollback), the operating system's updates and an optional root console, all driven from Studio's *Updates* tab; the console is off unless turned on. It keeps the six newest copies it sets aside, and fewer when the disk is nearly full (`ARMOR_MAINT_MIN_FREE_MB` in its settings file: 500 by default, 0 turns it off).
 * **The administration agent** (`armor_admin_agent.py`): the one privileged part, with a closed list of services, settings files and broker accounts, so Studio never needs root.
 * **Packages of each release:** `scripts/package_component.py` builds the package of a component (Studio, server, network, observation service, voice gateway, DevOps), writes its SHA-256 next to it and publishes it as a GitHub release.
+* **Updating without GitHub:** `scripts/update_bundle.py` makes one signed file with the new versions; an administrator uploads it in Studio, sees what changes and presses Install. Nothing unsigned is taken, and if a service is not well afterwards every program goes back by itself. Off by default ([guide](docs/UPDATE_FROM_A_FILE.md)).
 * **Compose topology:** a non-anonymous Mosquitto broker with one identity per node and an ACL (including the alarm nodes and the Zigbee zones the server tells them), the server, and Studio behind an nginx that proxies `/api/`; only Studio is published, on loopback. Hardened containers, pinned images, an internal core network and named volumes for state.
 * **TLS:** an optional `tls` Compose profile puts Caddy, with its own local certificate authority, in front of Studio, and a Mosquitto configuration over TLS is provided ([details](docs/BACKUP_AND_TLS.md)).
 * **A host firewall for the core machine** (`scripts/firewall_core.sh`): the broker's port only from the field network, the server's and Studio's ports only from the clients' network (when it is given), in a table of its own that mentions nothing else.
@@ -175,7 +176,7 @@ See the [deployment boundary](docs/DEPLOYMENT_BOUNDARY.md) and the [test bench](
 | `test_compose.sh`  `validate-compose.sh` | the Compose topology and its TLS profile, built and run with Docker Engine in WSL |
 | `test_firewall.sh`  `test_install_plan.sh`  `test_mqtt_identity.sh`  `test_mqtt_tls.sh`  `test_tls_check.sh`  `test_wireguard.sh`  `test_ddns.sh` | the firewall, the installer's plan, the broker identities, MQTT over TLS, the TLS check, the VPN and the dynamic name |
 
-The Python tests run with `python -m unittest discover -s scripts -p "test_*.py"`; on Windows the ones that need Unix sockets cannot run. The scripts need Bash, WSL, Docker or root, and have to be run on Linux. There are 633 Python tests, besides the shell tests, and the workflow Coverage floor holds the coverage of `scripts/` above a floor; Project status says what has been run. GitHub Actions runs the A.R.M.O.R. baseline on every push and pull request: the validation of the manifest, version, changelog and README parity, then the project's own build and tests.
+The Python tests run with `python -m unittest discover -s scripts -p "test_*.py"`; on Windows the ones that need Unix sockets cannot run. The scripts need Bash, WSL, Docker or root, and have to be run on Linux. There are 661 Python tests, besides the shell tests, and the workflow Coverage floor holds the coverage of `scripts/` above a floor; Project status says what has been run. GitHub Actions runs the A.R.M.O.R. baseline on every push and pull request: the validation of the manifest, version, changelog and README parity, then the project's own build and tests.
 
 ## 🏗️ Build & Release
 
@@ -282,6 +283,7 @@ README and texts exist in English, Spanish, French, Italian, German, Chinese, Ja
 * [MQTT_TLS](docs/MQTT_TLS.md): the encrypted door of the broker (also in eight languages)
 * [HTTPS_PAIRING](docs/HTTPS_PAIRING.md): trusting the certificate of a node (also in eight languages)
 * [REMOTE_ACCESS](docs/REMOTE_ACCESS.md): VPN, a name for the house and the router, step by step (also in eight languages)
+* [UPDATE_FROM_A_FILE](docs/UPDATE_FROM_A_FILE.md): updating the machine from a signed file, without GitHub (also in eight languages)
 * [SIGNED_PACKAGES](docs/SIGNED_PACKAGES.md): the signature of the packages (also in eight languages)
 * [Capability matrix: what is proven and what is not](https://github.com/JuanenRac/ARMOR-DOCS/blob/main/docs/CAPABILITY_MATRIX.md)
 * [Project catalogue: versions and how the repositories depend on each other](https://github.com/JuanenRac/ARMOR-DOCS/blob/main/docs/PROJECT_CATALOG.md)

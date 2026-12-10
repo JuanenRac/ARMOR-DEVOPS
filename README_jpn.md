@@ -21,7 +21,7 @@
   <img src="https://img.shields.io/badge/License-GPL%203.0--or--later-blue.svg" alt="GPL 3.0 or later">
   <img src="https://img.shields.io/badge/Deploy-Docker%20Compose-2496ed.svg" alt="Deploy">
   <img src="https://img.shields.io/badge/Bench-systemd-FFB020.svg" alt="Bench">
-  <img src="https://img.shields.io/badge/Tests-633-00E5FF.svg" alt="Tests">
+  <img src="https://img.shields.io/badge/Tests-661-00E5FF.svg" alt="Tests">
   <img src="https://img.shields.io/badge/Version-0.8.0.1-0f6cbd.svg" alt="Version">
   <img src="https://img.shields.io/badge/Maturity-established-2EA44F.svg" alt="Maturity">
 </p>
@@ -40,7 +40,7 @@
 | 成熟度 | 確立 |
 | 役割 | デプロイキット：CM5 テストベンチのインストーラー、リリースパッケージ、2 つのヘルパー、Compose 構成 |
 | 技術 | Bash、Python 3（標準ライブラリ）、Docker Compose、Mosquitto、Caddy、nginx、systemd |
-| テスト | 633 件：各部分にテストスクリプト（`scripts/test_*.sh` と `test_*.py`）。Compose 構成は WSL の Docker でビルドして実行 |
+| テスト | 661 件：各部分にテストスクリプト（`scripts/test_*.sh` と `test_*.py`）。Compose 構成は WSL の Docker でビルドして実行 |
 | 契約 | ベンチのポート：サーバー 18080、Studio 18081、MQTT 18883（1883 は使わない）、音声 18090 |
 | 動作環境 | CM5 または SSH で届く Debian 系マシン。コンテナ構成には Docker Engine と Compose |
 | 実機での確認 | 他のソフトウェアも載る実際の CM5 で CM5 テストベンチを日常的に運用。Jetson ではまだ |
@@ -68,6 +68,7 @@
 * **保守ヘルパー**（`armor_maintenance_agent.py`）：設備自身のコンポーネントの GitHub からのアップデート（リリースパッケージをダウンロードし、SHA-256 を確認し、ロールバック付きで入れ替え）、OS のアップデート、任意の root コンソール。すべて Studio の*アップデート*タブから操作し、コンソールは有効にしない限りオフです。退避したコピーは新しい順に 6 つ保持し、ディスクがほぼ満杯のときはそれより少なくします（設定ファイルの `ARMOR_MAINT_MIN_FREE_MB`：既定は 500、0 で無効）。
 * **管理エージェント**（`armor_admin_agent.py`）：唯一の特権部分で、サービス、設定ファイル、ブローカーアカウントの閉じた一覧だけを扱うため、Studio が root を必要とすることはありません。
 * **各リリースのパッケージ：**`scripts/package_component.py` はコンポーネント（Studio、サーバー、ネットワーク、観察サービス、音声ゲートウェイ、DevOps）のパッケージを作り、隣に SHA-256 を書き、GitHub リリースとして公開します。
+* **GitHub なしの更新：** `scripts/update_bundle.py` が新しいバージョンをまとめた署名済みファイルを作り、管理者が Studio にアップロードして変更内容を確認してから「インストール」を押します。署名のないものは受け付けず、正常でないサービスがあればすべてのプログラムが自動で元に戻ります。既定はオフです（[ガイド](docs/UPDATE_FROM_A_FILE_jpn.md)）。
 * **Compose 構成：**ノードごとに 1 つの ID と ACL（アラームノードやサーバーが伝える Zigbee ゾーンを含む）を持つ匿名でない Mosquitto ブローカー、サーバー、`/api/` をプロキシする nginx の背後の Studio。公開されるのは Studio のみで、ループバック上です。堅牢化したコンテナー、固定したイメージ、内部のコアネットワーク、状態用の名前付きボリューム。
 * **TLS：**オプションの `tls` Compose プロファイルが、独自のローカル認証局を持つ Caddy を Studio の前に置き、TLS 上の Mosquitto 設定も用意されています（[詳細](docs/BACKUP_AND_TLS.md)）。
 * **中核マシン用のホストファイアウォール**（`scripts/firewall_core.sh`）：ブローカーのポートはフィールドネットワークからのみ、サーバーと Studio のポートはクライアントのネットワークからのみ（指定時）、他には何も触れない専用のテーブルで。
@@ -175,7 +176,7 @@ scripts/backup_data.sh --data-dir <data> --out-dir <backups> --passphrase-file <
 | `test_compose.sh`  `validate-compose.sh` | Compose 構成と TLS プロファイル（WSL の Docker Engine でビルドして実行） |
 | `test_firewall.sh`  `test_install_plan.sh`  `test_mqtt_identity.sh`  `test_mqtt_tls.sh`  `test_tls_check.sh`  `test_wireguard.sh`  `test_ddns.sh` | ファイアウォール、インストーラーの計画、ブローカー ID、TLS 上の MQTT、TLS 検査、VPN、動的な名前 |
 
-Python のテストは `python -m unittest discover -s scripts -p "test_*.py"` で実行します。Windows では Unix ソケットが必要なものは動きません。スクリプトには Bash、WSL、Docker または root が必要で、Linux で実行します。Python のテストは 633 件で、このほかにシェルのテストがあり、ワークフロー Coverage floor が `scripts/` のカバレッジを下限で守ります。Project status が実行済みの内容を示します。GitHub Actions は push と pull request のたびに A.R.M.O.R. の基本検査（マニフェスト、バージョン、変更履歴、README の一致）と、プロジェクト自身のビルドとテストを実行します。
+Python のテストは `python -m unittest discover -s scripts -p "test_*.py"` で実行します。Windows では Unix ソケットが必要なものは動きません。スクリプトには Bash、WSL、Docker または root が必要で、Linux で実行します。Python のテストは 661 件で、このほかにシェルのテストがあり、ワークフロー Coverage floor が `scripts/` のカバレッジを下限で守ります。Project status が実行済みの内容を示します。GitHub Actions は push と pull request のたびに A.R.M.O.R. の基本検査（マニフェスト、バージョン、変更履歴、README の一致）と、プロジェクト自身のビルドとテストを実行します。
 
 ## 🏗️ ビルドとリリース
 
@@ -282,6 +283,7 @@ README とテキストは、英語、スペイン語、フランス語、イタ�
 * [MQTT_TLS](docs/MQTT_TLS.md)：ブローカーの暗号化された入口（8 言語版あり）
 * [HTTPS_PAIRING](docs/HTTPS_PAIRING.md)：ノードの証明書を信頼する（8 言語版あり）
 * [REMOTE_ACCESS](docs/REMOTE_ACCESS.md)：VPN、家の名前とルーターを手順ごとに（8 言語版あり）
+* [UPDATE_FROM_A_FILE](docs/UPDATE_FROM_A_FILE.md)：GitHub なしで署名済みファイルから更新する（8 言語版あり）
 * [SIGNED_PACKAGES](docs/SIGNED_PACKAGES.md)：パッケージの署名（8 言語版あり）
 * [機能マトリクス：何が証明され、何が証明されていないか](https://github.com/JuanenRac/ARMOR-DOCS/blob/main/docs/CAPABILITY_MATRIX.md)
 * [プロジェクトカタログ：バージョンと、リポジトリ同士の依存関係](https://github.com/JuanenRac/ARMOR-DOCS/blob/main/docs/PROJECT_CATALOG.md)

@@ -21,7 +21,7 @@
   <img src="https://img.shields.io/badge/License-GPL%203.0--or--later-blue.svg" alt="GPL 3.0 o successiva">
   <img src="https://img.shields.io/badge/Deploy-Docker%20Compose-2496ed.svg" alt="Deploy">
   <img src="https://img.shields.io/badge/Bench-systemd-FFB020.svg" alt="Bench">
-  <img src="https://img.shields.io/badge/Tests-633-00E5FF.svg" alt="Test">
+  <img src="https://img.shields.io/badge/Tests-661-00E5FF.svg" alt="Test">
   <img src="https://img.shields.io/badge/Version-0.8.0.1-0f6cbd.svg" alt="Versione">
   <img src="https://img.shields.io/badge/Maturity-established-2EA44F.svg" alt="Maturità">
 </p>
@@ -40,7 +40,7 @@
 | Maturità | Consolidato |
 | Ruolo | Kit di distribuzione: installatore del banco CM5, pacchetti di rilascio, due assistenti, topologia Compose |
 | Tecnologia | Bash, Python 3 (libreria standard), Docker Compose, Mosquitto, Caddy, nginx, systemd |
-| Test | 633 test: uno script di test per ogni parte (`scripts/test_*.sh` e `test_*.py`); la topologia Compose è costruita ed eseguita con Docker in WSL |
+| Test | 661 test: uno script di test per ogni parte (`scripts/test_*.sh` e `test_*.py`); la topologia Compose è costruita ed eseguita con Docker in WSL |
 | Contratto | Porte del banco: server 18080, Studio 18081, MQTT 18883 (mai 1883), voce 18090 |
 | Gira su | Una CM5 o qualsiasi macchina Debian raggiungibile via SSH; Docker Engine con Compose per la topologia a container |
 | Su hardware reale | Governa il banco di prova CM5 in uso quotidiano, su una vera CM5 che ospita altro software; non ancora sul Jetson |
@@ -68,6 +68,7 @@ Ogni riga è una parte di questo repository e il semaforo dice a che punto è og
 * **L'assistente di manutenzione** (`armor_maintenance_agent.py`): gli aggiornamenti dei componenti dell'impianto da GitHub (scarica il pacchetto della versione, controlla il suo SHA-256 e lo sostituisce con ripristino), quelli del sistema operativo e una console root facoltativa, tutto guidato dalla scheda *Aggiornamenti* di Studio; la console è spenta salvo attivazione. Conserva le sei copie più recenti che mette da parte, e meno quando il disco è quasi pieno (`ARMOR_MAINT_MIN_FREE_MB` nel suo file di impostazioni: 500 per impostazione predefinita, 0 lo disattiva).
 * **L'agente di amministrazione** (`armor_admin_agent.py`): l'unica parte privilegiata, con un elenco chiuso di servizi, file di impostazioni e account del broker, così Studio non ha mai bisogno di root.
 * **Pacchetti di ogni versione:** `scripts/package_component.py` costruisce il pacchetto di un componente (Studio, server, rete, servizio di osservazione, gateway vocale, DevOps), scrive il suo SHA-256 accanto e lo pubblica come release GitHub.
+* **Aggiornare senza GitHub:** `scripts/update_bundle.py` crea un file firmato con le nuove versioni; un amministratore lo carica in Studio, vede cosa cambia e preme Installa. Nulla di non firmato viene accettato, e se un servizio non resta sano tutti i programmi tornano indietro da soli. Spento per impostazione predefinita ([guida](docs/UPDATE_FROM_A_FILE_ita.md)).
 * **Topologia Compose:** un broker Mosquitto non anonimo con un'identità per nodo e una ACL (compresi i nodi d'allarme e le zone Zigbee che il server dice loro), il server e Studio dietro un nginx che fa da proxy di `/api/`; solo Studio è pubblicato, su loopback. Container rinforzati, immagini fissate, una rete interna del nucleo e volumi con nome per lo stato.
 * **TLS:** un profilo `tls` facoltativo di Compose mette Caddy, con la propria autorità di certificazione locale, davanti a Studio, ed è fornita una configurazione Mosquitto su TLS ([dettagli](docs/BACKUP_AND_TLS.md)).
 * **Un firewall di host per la macchina centrale** (`scripts/firewall_core.sh`): la porta del broker solo dalla rete di campo, quelle del server e di Studio solo dalla rete dei client (quando data), in una tabella propria che non menziona nient'altro.
@@ -175,7 +176,7 @@ Vedi il [confine della distribuzione](docs/DEPLOYMENT_BOUNDARY.md) e il [banco d
 | `test_compose.sh`  `validate-compose.sh` | la topologia Compose e il suo profilo TLS, costruite ed eseguite con Docker Engine in WSL |
 | `test_firewall.sh`  `test_install_plan.sh`  `test_mqtt_identity.sh`  `test_mqtt_tls.sh`  `test_tls_check.sh`  `test_wireguard.sh`  `test_ddns.sh` | il firewall, il piano dell'installatore, le identità del broker, MQTT su TLS, il controllo TLS, la VPN e il nome dinamico |
 
-I test Python si eseguono con `python -m unittest discover -s scripts -p "test_*.py"`; su Windows quelli che richiedono socket Unix non possono girare. Gli script richiedono Bash, WSL, Docker o root e vanno eseguiti su Linux. Ci sono 633 test Python, oltre ai test shell, e il workflow Coverage floor mantiene la copertura di `scripts/` sopra una soglia; Project status dice cosa è stato eseguito. GitHub Actions esegue la base A.R.M.O.R. a ogni push e pull request: la validazione di manifesto, versione, registro delle modifiche e parità dei README, poi la compilazione e i test del progetto.
+I test Python si eseguono con `python -m unittest discover -s scripts -p "test_*.py"`; su Windows quelli che richiedono socket Unix non possono girare. Gli script richiedono Bash, WSL, Docker o root e vanno eseguiti su Linux. Ci sono 661 test Python, oltre ai test shell, e il workflow Coverage floor mantiene la copertura di `scripts/` sopra una soglia; Project status dice cosa è stato eseguito. GitHub Actions esegue la base A.R.M.O.R. a ogni push e pull request: la validazione di manifesto, versione, registro delle modifiche e parità dei README, poi la compilazione e i test del progetto.
 
 ## 🏗️ Compilazione e rilascio
 
@@ -282,6 +283,7 @@ Il README e i testi esistono in inglese, spagnolo, francese, italiano, tedesco, 
 * [MQTT_TLS](docs/MQTT_TLS.md): la porta cifrata del broker (anche in otto lingue)
 * [HTTPS_PAIRING](docs/HTTPS_PAIRING.md): fidarsi del certificato di un nodo (anche in otto lingue)
 * [REMOTE_ACCESS](docs/REMOTE_ACCESS.md): VPN, un nome per la casa e il router, passo dopo passo (anche in otto lingue)
+* [UPDATE_FROM_A_FILE](docs/UPDATE_FROM_A_FILE.md): aggiornare la macchina da un file firmato, senza GitHub (anche in otto lingue)
 * [SIGNED_PACKAGES](docs/SIGNED_PACKAGES.md): la firma dei pacchetti (anche in otto lingue)
 * [Matrice delle capacità: cosa è provato e cosa no](https://github.com/JuanenRac/ARMOR-DOCS/blob/main/docs/CAPABILITY_MATRIX.md)
 * [Catalogo dei progetti: versioni e dipendenze tra i repository](https://github.com/JuanenRac/ARMOR-DOCS/blob/main/docs/PROJECT_CATALOG.md)

@@ -21,7 +21,7 @@
   <img src="https://img.shields.io/badge/License-GPL%203.0--or--later-blue.svg" alt="GPL 3.0 or later">
   <img src="https://img.shields.io/badge/Deploy-Docker%20Compose-2496ed.svg" alt="Deploy">
   <img src="https://img.shields.io/badge/Bench-systemd-FFB020.svg" alt="Bench">
-  <img src="https://img.shields.io/badge/Tests-633-00E5FF.svg" alt="Tests">
+  <img src="https://img.shields.io/badge/Tests-661-00E5FF.svg" alt="Tests">
   <img src="https://img.shields.io/badge/Version-0.8.0.1-0f6cbd.svg" alt="Version">
   <img src="https://img.shields.io/badge/Maturity-established-2EA44F.svg" alt="Maturity">
 </p>
@@ -40,7 +40,7 @@
 | Maturidade | Estabelecido |
 | Função | Kit de implantação: instalador da bancada do CM5, pacotes de versão, dois ajudantes, topologia Compose |
 | Tecnologia | Bash, Python 3 (biblioteca padrão), Docker Compose, Mosquitto, Caddy, nginx, systemd |
-| Testes | 633 testes: um script de teste para cada parte (`scripts/test_*.sh` e `test_*.py`); a topologia Compose é construída e executada com Docker no WSL |
+| Testes | 661 testes: um script de teste para cada parte (`scripts/test_*.sh` e `test_*.py`); a topologia Compose é construída e executada com Docker no WSL |
 | Contrato | Portas da bancada: servidor 18080, Studio 18081, MQTT 18883 (nunca 1883), voz 18090 |
 | Funciona em | Um CM5 ou qualquer máquina baseada em Debian acessível por SSH; Docker Engine com Compose para a topologia de contentores |
 | Em hardware real | Faz correr a bancada de testes do CM5 em uso diário, num CM5 real que aloja outro software; ainda não no Jetson |
@@ -68,6 +68,7 @@ Cada linha é uma parte deste repositório e a luz diz até onde chega hoje. É 
 * **O assistente de manutenção** (`armor_maintenance_agent.py`): as atualizações dos componentes da própria instalação a partir do GitHub (descarrega o pacote da versão, verifica o seu SHA-256 e troca-o com reversão), as do sistema operativo e uma consola root opcional, tudo comandado a partir do separador *Atualizações* do Studio; a consola está desligada salvo se for ativada. Guarda as seis cópias mais recentes que põe de lado e menos quando o disco está quase cheio (`ARMOR_MAINT_MIN_FREE_MB` no seu ficheiro de definições: 500 por omissão, 0 desliga-o).
 * **O agente de administração** (`armor_admin_agent.py`): a única parte com privilégios, com uma lista fechada de serviços, ficheiros de definições e contas do broker, de modo que o Studio nunca precisa de root.
 * **Pacotes de cada versão:** `scripts/package_component.py` constrói o pacote de um componente (Studio, servidor, rede, serviço de observação, porta de ligação de voz, DevOps), escreve o seu SHA-256 ao lado e publica-o como versão do GitHub.
+* **Atualizar sem o GitHub:** `scripts/update_bundle.py` cria um ficheiro assinado com as versões novas; um administrador carrega-o no Studio, vê o que muda e prime Instalar. Nada sem assinatura é aceite e, se um serviço não ficar saudável, todos os programas voltam atrás sozinhos. Desligado por defeito ([guia](docs/UPDATE_FROM_A_FILE_por.md)).
 * **Topologia Compose:** um broker Mosquitto não anónimo com uma identidade por nó e uma ACL (incluindo os nós de alarme e as zonas Zigbee que o servidor lhes diz), o servidor e o Studio atrás de um nginx que faz proxy de `/api/`; só o Studio é publicado, em loopback. Contentores reforçados, imagens fixadas, uma rede interna do núcleo e volumes com nome para o estado.
 * **TLS:** um perfil `tls` opcional do Compose põe o Caddy, com a sua própria autoridade certificadora local, à frente do Studio, e é fornecida uma configuração do Mosquitto sobre TLS ([detalhes](docs/BACKUP_AND_TLS.md)).
 * **Uma firewall de anfitrião para a máquina central** (`scripts/firewall_core.sh`): a porta do broker só a partir da rede de campo, as do servidor e do Studio só a partir da rede dos clientes (quando indicada), numa tabela própria que não menciona mais nada.
@@ -175,7 +176,7 @@ Consulte o [limite da implantação](docs/DEPLOYMENT_BOUNDARY.md) e a [bancada d
 | `test_compose.sh`  `validate-compose.sh` | a topologia Compose e o seu perfil TLS, construídos e executados com Docker Engine no WSL |
 | `test_firewall.sh`  `test_install_plan.sh`  `test_mqtt_identity.sh`  `test_mqtt_tls.sh`  `test_tls_check.sh`  `test_wireguard.sh`  `test_ddns.sh` | a firewall, o plano do instalador, as identidades do broker, MQTT sobre TLS, a verificação TLS, a VPN e o nome dinâmico |
 
-Os testes de Python correm com `python -m unittest discover -s scripts -p "test_*.py"`; no Windows os que precisam de sockets Unix não podem correr. Os scripts precisam de Bash, WSL, Docker ou root e têm de ser executados em Linux. Há 633 testes de Python, além dos testes de shell, e o workflow Coverage floor mantém a cobertura de `scripts/` acima de um piso; o Project status diz o que foi executado. O GitHub Actions executa a base do A.R.M.O.R. em cada push e pull request: a validação do manifesto, da versão, do registo de alterações e da paridade dos README, e depois a compilação e os testes do próprio projeto.
+Os testes de Python correm com `python -m unittest discover -s scripts -p "test_*.py"`; no Windows os que precisam de sockets Unix não podem correr. Os scripts precisam de Bash, WSL, Docker ou root e têm de ser executados em Linux. Há 661 testes de Python, além dos testes de shell, e o workflow Coverage floor mantém a cobertura de `scripts/` acima de um piso; o Project status diz o que foi executado. O GitHub Actions executa a base do A.R.M.O.R. em cada push e pull request: a validação do manifesto, da versão, do registo de alterações e da paridade dos README, e depois a compilação e os testes do próprio projeto.
 
 ## 🏗️ Compilação e publicação
 
@@ -282,6 +283,7 @@ O **A.R.M.O.R.** (Autonomous Radar & Multimodal Observation Range) é um sistema
 * [MQTT_TLS](docs/MQTT_TLS.md): a porta cifrada do broker (também em oito idiomas)
 * [HTTPS_PAIRING](docs/HTTPS_PAIRING.md): confiar no certificado de um nó (também em oito idiomas)
 * [REMOTE_ACCESS](docs/REMOTE_ACCESS.md): VPN, um nome para a casa e o router, passo a passo (também em oito idiomas)
+* [UPDATE_FROM_A_FILE](docs/UPDATE_FROM_A_FILE.md): atualizar a máquina a partir de um ficheiro assinado, sem o GitHub (também em oito línguas)
 * [SIGNED_PACKAGES](docs/SIGNED_PACKAGES.md): a assinatura dos pacotes (também em oito idiomas)
 * [Matriz de capacidades: o que está demonstrado e o que não está](https://github.com/JuanenRac/ARMOR-DOCS/blob/main/docs/CAPABILITY_MATRIX.md)
 * [Catálogo de projetos: versões e como os repositórios dependem uns dos outros](https://github.com/JuanenRac/ARMOR-DOCS/blob/main/docs/PROJECT_CATALOG.md)
