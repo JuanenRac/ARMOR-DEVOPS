@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- `deploy_cm5.sh` accepts `--shared-user` and passes it to the installer.
 - The CI fetches the sibling repositories from the server and the owner it runs on, so it also works on a copy of the ecosystem hosted somewhere else.
 - **The voice, observation and network services have users of their own:** they can no longer read the server's secrets or data, or order anything to the administration helper that runs as root. `--shared-user` gives the earlier behaviour.
 - **The alarm goes first:** the server and the broker no longer run at the low priority; only the voice, observation and network services do (`--low-priority` puts everything behind).

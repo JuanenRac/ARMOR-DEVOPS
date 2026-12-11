@@ -6,7 +6,7 @@
 # Copyright (C) 2026 JuanenRac (Electro Hobby 3D)
 # GPL-3.0-or-later - see LICENSE
 # =============================================================================
-# Usage: deploy_cm5.sh --host 192.168.0.180 --user <user> --key ~/.ssh/id_key [--port N] [--public-host H] [--apply] [--with-mqtt] [--with-admin] [--with-voice] [--with-ai] [--with-backup] [--with-maintenance] [--with-network] [--network-node-id NAME] [--server-port N] [--studio-port N] [--mqtt-port N] [--bind ADDRESS]
+# Usage: deploy_cm5.sh --host 192.168.0.180 --user <user> --key ~/.ssh/id_key [--port N] [--public-host H] [--apply] [--with-mqtt] [--with-admin] [--with-voice] [--with-ai] [--with-backup] [--with-maintenance] [--with-network] [--shared-user] [--network-node-id NAME] [--server-port N] [--studio-port N] [--mqtt-port N] [--bind ADDRESS]
 #        --port N          the SSH port, when it is not 22 (a router that forwards a public port to it)
 #        --host-fingerprint SHA256:...   pin the SSH host key (ssh-keygen -lf of the CM5 host key): another machine at that address is refused before anything is built
 #        --public-host H   the address the browser uses, when it is not --host
@@ -32,6 +32,7 @@ while [[ $# -gt 0 ]]; do
     --with-network) EXTRA="$EXTRA --with-network"; shift ;;
     --network-node-id) EXTRA="$EXTRA --network-node-id $(printf '%q' "${2:-}")"; shift 2 ;;
     --with-maintenance) EXTRA="$EXTRA --with-maintenance"; shift ;;
+    --shared-user) EXTRA="$EXTRA --shared-user"; shift ;;
     --mqtt-port|--server-port|--studio-port|--bind) EXTRA="$EXTRA $1 $(printf '%q' "${2:-}")"; shift 2 ;;
     --also-reach) EXTRA="$EXTRA --also-reach $(printf '%q' "${2:-}")"; shift 2 ;;
     --forget-reach) EXTRA="$EXTRA --forget-reach"; shift ;;
@@ -40,7 +41,7 @@ while [[ $# -gt 0 ]]; do
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
 done
-[[ -n "$HOST" && -n "$USER_NAME" ]] || { echo "usage: deploy_cm5.sh --host H --user U [--key K] [--port N] [--public-host H] [--apply] [--with-mqtt] [--with-admin] [--with-voice] [--with-ai] [--with-backup] [--with-maintenance] [--with-network] [--network-node-id NAME] [--server-port N] [--studio-port N] [--mqtt-port N] [--bind ADDRESS] [--also-reach STUDIO_URL=SERVER_URL]" >&2; exit 2; }
+[[ -n "$HOST" && -n "$USER_NAME" ]] || { echo "usage: deploy_cm5.sh --host H --user U [--key K] [--port N] [--public-host H] [--apply] [--with-mqtt] [--with-admin] [--with-voice] [--with-ai] [--with-backup] [--with-maintenance] [--with-network] [--shared-user] [--network-node-id NAME] [--server-port N] [--studio-port N] [--mqtt-port N] [--bind ADDRESS] [--also-reach STUDIO_URL=SERVER_URL]" >&2; exit 2; }
 
 # These three words are pasted into the command the remote shell runs: only the characters of a host name, an address and an account are accepted.
 [[ "$HOST" =~ ^[A-Za-z0-9._:-]+$ ]] || { echo "--host must be a host name or an address" >&2; exit 2; }
