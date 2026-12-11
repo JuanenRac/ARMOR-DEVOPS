@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Broker lines for the settings of a battery port:** a solar node may write `armor/solar/NODE/settings/result`; the new `mqtt_identity.sh port-settings NODE on|off` (off in every install) lets the server publish `armor/solar/NODE/settings/command` and the node read it, and adds the answer line to a node made before.
 - **The update file can bring the Android apps:** `update_bundle.py make --apk` puts the signed APK of the phone app and of the watch app into the signed file, alone or with programs; the maintenance helper checks them like everything else, says what they would change and, only when everything went well, leaves them in `<prefix>/app-releases`, where the server offers them to the apps on the local network. An app never goes back to an older version. A file with apps needs the helper of this version; a file without them is made as before.
 - The test of the default ports of the firewall reads each port on its own, so the new ports between them do not break it.
 

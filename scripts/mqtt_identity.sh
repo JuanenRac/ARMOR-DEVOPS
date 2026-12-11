@@ -17,6 +17,7 @@
 #   sudo mqtt_identity.sh add device kitchen   # one smart device (a plug, a sensor): reads and writes armor/device/kitchen/# only
 #   sudo mqtt_identity.sh add bridge zigbee    # a bridge to many devices (Zigbee2MQTT, a Shelly gateway): all of armor/device/#
 #   sudo mqtt_identity.sh upgrade-node north-1 # an existing field node: also let it write armor/node/north-1/info (where its panel is) use armor/device/north-1/# (its mapped pins) and write armor/solar/north-1/+/state and .../maintenance/result (inverters and batteries it reads)
+#   sudo mqtt_identity.sh port-settings solar-1 on   # lets the server change the settings of the battery ports of that solar node (chemistry, cell limits; nothing reaches a battery), off again with `off`: NOT part of any install
 #   sudo mqtt_identity.sh narrow-solar-acl solar-1  # a solar or field node made before the order topic was kept for the server: swap its wide line armor/solar/solar-1/# for the two narrow ones (idempotent; the previous ACL is kept)
 #   ARMOR_ACL_STRICT_MAINTENANCE_COMMAND=0 sudo -E mqtt_identity.sh add solar-node solar-1  # the compatibility mode (default 1 = strict): also writes the old wide line, which lets a node publish the battery order topic
 #   sudo mqtt_identity.sh alarm-policy alarm-1       # an alarm node made before the server's security options existed: also let it read armor/alarm/alarm-1/policy (idempotent)
@@ -93,6 +94,7 @@ role_lines() {
       echo "topic write armor/solar/$NAME/system"
       echo "topic read armor/solar/$NAME/history/command"
       echo "topic write armor/solar/$NAME/history/result"
+      echo "topic write armor/solar/$NAME/settings/result"
       echo "topic write armor/health/$NAME"
       echo "topic read armor/control/$NAME/command"
       echo "topic read armor/control/all/command"
@@ -138,7 +140,7 @@ role_lines() {
 }
 # END GENERATED
 
-usage() { echo "Usage: mqtt_identity.sh add node ID | add solar-node ID | add electrical-node ID | add network-node ID | add alarm-node ID | add hmi-node ID | add consumer NAME | add device NAME | add bridge NAME | upgrade-node NODE_ID | health-report ROLE NODE_ID | alarm-policy NODE_ID | node-control ROLE NODE_ID | electrical-switching NODE_ID on|off | alarm-commands NODE_ID on|off | alarm-z2m-state NODE_ID on|off [TOPIC] | electrical-relays NODE_ID on|off | alarm-relays NODE_ID on|off | battery-write NODE_ID on|off | narrow-solar-acl NODE_ID | alarm-state-relay on|off | ha-discovery on|off [PREFIX] | remove USER" >&2; exit 2; }
+usage() { echo "Usage: mqtt_identity.sh add node ID | add solar-node ID | add electrical-node ID | add network-node ID | add alarm-node ID | add hmi-node ID | add consumer NAME | add device NAME | add bridge NAME | upgrade-node NODE_ID | health-report ROLE NODE_ID | alarm-policy NODE_ID | node-control ROLE NODE_ID | electrical-switching NODE_ID on|off | alarm-commands NODE_ID on|off | alarm-z2m-state NODE_ID on|off [TOPIC] | electrical-relays NODE_ID on|off | alarm-relays NODE_ID on|off | battery-write NODE_ID on|off | port-settings NODE_ID on|off | narrow-solar-acl NODE_ID | alarm-state-relay on|off | ha-discovery on|off [PREFIX] | remove USER" >&2; exit 2; }
 ACTION="${1:-}"
 # Removes one line from the block of ONE identity ("user NAME" up to the next blank line), never from the others: the same line (topic readwrite armor/device/garage/#) can be in the
 # blocks of a device and of a node with the same name.
@@ -486,6 +488,37 @@ case "$ACTION" in
       echo "the previous ACL is kept as acl.before-battery-write; the server also needs its battery-write switch on to send anything, and the node has to allow it"
     fi
     ;;
+  port-settings)
+    # A change of the settings a solar node keeps for a battery port (chemistry, nominal voltage, cell limits; nothing is sent to a battery): the node may READ its own settings command topic and
+    # the server may WRITE it. The line of the node's answer is added too, for a node made before it existed. Idempotent; the previous ACL is kept; `off` takes the command lines away.
+    NAME="${2:-}"; STATE="${3:-}"; USER_NAME="solar-node-$NAME"
+    [[ "$NAME" =~ ^[a-z0-9][a-z0-9_-]{0,63}$ ]] || { echo "the node id must match ^[a-z0-9][a-z0-9_-]{0,63}\$" >&2; exit 2; }
+    [[ "$STATE" == "on" || "$STATE" == "off" ]] || usage
+    grep -qx "user $USER_NAME" "$MQ/acl" || { echo "$USER_NAME does not exist (add solar-node $NAME first)" >&2; exit 1; }
+    grep -qx "user armor-server" "$MQ/acl" || { echo "the server's identity (armor-server) is not in the ACL" >&2; exit 1; }
+    COMMAND="armor/solar/$NAME/settings/command"
+    has_line() { awk -v u="user $1" -v l="$2" 'BEGIN{inb=0; found=0} $0==u{inb=1; next} inb && /^$/{inb=0} inb && $0==l{found=1} END{exit found?0:1}' "$MQ/acl"; }
+    CHANGED=0
+    PAIRS=("$USER_NAME|topic read $COMMAND" "armor-server|topic write $COMMAND")
+    [[ "$STATE" == "on" ]] && PAIRS+=("$USER_NAME|topic write armor/solar/$NAME/settings/result")
+    for PAIR in "${PAIRS[@]}"; do
+      WHO="${PAIR%%|*}"; LINE="${PAIR#*|}"
+      if [[ "$STATE" == "on" ]]; then
+        if has_line "$WHO" "$LINE"; then echo "$WHO already has: $LINE"; continue; fi
+        [[ "$CHANGED" -eq 1 ]] || cp -p "$MQ/acl" "$MQ/acl.before-port-settings"
+        sed -i "/^user $WHO\$/a $LINE" "$MQ/acl"; CHANGED=1; echo "$WHO now has: $LINE"
+      else
+        if ! has_line "$WHO" "$LINE"; then echo "$WHO does not have: $LINE"; continue; fi
+        [[ "$CHANGED" -eq 1 ]] || cp -p "$MQ/acl" "$MQ/acl.before-port-settings"
+        drop_line "$WHO" "$LINE"; CHANGED=1; echo "$WHO no longer has: $LINE"
+      fi
+    done
+    if [[ "$CHANGED" -eq 1 ]]; then
+      chown root:armor "$MQ/acl"; chmod 0640 "$MQ/acl"
+      reload_broker
+      echo "the previous ACL is kept as acl.before-port-settings; the server also needs solar.port_settings on to send anything, and the node has to allow it"
+    fi
+    ;;
   alarm-state-relay)
     # With the server's option "alarm state signature" on, the server publishes again, signed, the state it heard from a panel (armor/alarm/<node>/state). Without this line the broker drops that copy
     # in silence. Not part of any install; idempotent; `off` takes only that line away from the server's block.
@@ -519,6 +552,7 @@ case "$ACTION" in
     if [[ "$USER_NAME" == electrical-node-* ]]; then sed -i "\#^topic write armor/electrical/${USER_NAME#electrical-node-}/command\$#d" "$MQ/acl"; fi
     if [[ "$USER_NAME" == alarm-node-* ]]; then sed -i "\#^topic write armor/alarm/${USER_NAME#alarm-node-}/command\$#d" "$MQ/acl"; fi
     if [[ "$USER_NAME" == solar-node-* ]]; then sed -i "\#^topic write armor/solar/${USER_NAME#solar-node-}/maintenance/command\$#d" "$MQ/acl"; fi
+    if [[ "$USER_NAME" == solar-node-* ]]; then sed -i "\#^topic write armor/solar/${USER_NAME#solar-node-}/settings/command\$#d" "$MQ/acl"; fi
     chown root:armor "$MQ/passwd" "$MQ/acl"; chmod 0640 "$MQ/passwd" "$MQ/acl"
     reload_broker
     echo "removed $USER_NAME (the previous ACL is kept as acl.before-remove)"

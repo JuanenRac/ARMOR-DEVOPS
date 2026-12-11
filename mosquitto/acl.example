@@ -61,6 +61,7 @@ topic readwrite armor/device/#
 # topic write armor/solar/solar-1/system
 # topic read armor/solar/solar-1/history/command
 # topic write armor/solar/solar-1/history/result
+# topic write armor/solar/solar-1/settings/result
 # topic write armor/health/solar-1
 # topic read armor/control/solar-1/command
 # topic read armor/control/all/command
