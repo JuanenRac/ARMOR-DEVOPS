@@ -50,3 +50,15 @@ ARMOR_MAINT_BUNDLE=1
 | `ARMOR_UPDATE_BUNDLE_MAX_MB` | `armor.env` | 300 | サーバーが受け取る最大サイズ。2つの上限の小さい方が有効 |
 
 ヘルパーは設定を使うたびに読み直します。
+
+## Android アプリ
+
+同じファイルに、電話用アプリと時計用アプリの署名済み APK を入れることができます。単独でも、プログラムと一緒でもかまいません。各 APK の隣に `.sha256` が必要です。どのアプリか、そのバージョンはファイル自体から読み取ります。
+
+```
+py -3 scripts/update_bundle.py make --name apps --apk ../ARMOR-ANDROID-CONTROL/dist/release-X.Y.Z/ARMOR-ANDROID-CONTROL-release.apk --apk ../ARMOR-WATCH/dist/release-X.Y.Z/ARMOR-WATCH-release.apk
+```
+
+マシンは、ほかのすべてがうまくいった場合にのみ APK を `/opt/armor/app-releases` に置き、アプリを古いものに置き換えることはありません。**セキュリティ > このマシンからのアプリ更新** をオンにする（または `ARMOR_APP_UPDATES=1`）と、サーバーはローカルネットワークのアプリに提供します。管理者は **設定 > 更新 > Android アプリ** で APK を 1 つだけアップロードすることもできます。電話がインストールするのは、今のアプリと同じ証明書で署名され、バージョンコードが大きい APK だけで、利用者がボタンを押したときに限ります。時計のアプリは電話を経由して届きます。iPhone と Apple Watch のアプリはこの方法ではインストールできません。システムが許可していないためです。
+
+アプリを含むファイルには、それに対応した保守ヘルパーが必要です。先にヘルパーを更新してください（アプリを含まないファイルの `--component devops`、またはインストーラー）。古いヘルパーはファイルを拒否します。

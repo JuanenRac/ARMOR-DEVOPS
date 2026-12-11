@@ -50,3 +50,15 @@ ARMOR_MAINT_BUNDLE=1
 | `ARMOR_UPDATE_BUNDLE_MAX_MB` | `armor.env` | 300 | 服务器接收的最大文件；两个限制中较小者生效 |
 
 维护助手每次使用时都会重新读取设置。
+
+## Android 应用
+
+同一个文件可以带上手机应用和手表应用的已签名 APK，可单独携带，也可与程序一起。每个 APK 旁边需要它的 `.sha256`；是哪个应用以及版本号都从文件本身读取。
+
+```
+py -3 scripts/update_bundle.py make --name apps --apk ../ARMOR-ANDROID-CONTROL/dist/release-X.Y.Z/ARMOR-ANDROID-CONTROL-release.apk --apk ../ARMOR-WATCH/dist/release-X.Y.Z/ARMOR-WATCH-release.apk
+```
+
+设备只有在其他一切顺利时才把它们放到 `/opt/armor/app-releases`，并且从不用旧版本替换应用。开启 **安全 > 从本机更新应用**（或设置 `ARMOR_APP_UPDATES=1`）后，服务器向局域网内的应用提供它们；管理员也可以在 **设置 > 更新 > Android 应用** 中只上传一个 APK。手机只安装与现有应用使用同一证书签名、版本代码更高的 APK，并且只在使用者按下按钮时安装。手表的应用通过手机传送。iPhone 和 Apple Watch 的应用无法这样安装：系统不允许。
+
+包含应用的文件需要认识它们的维护助手：请先更新助手（在不含应用的文件中使用 `--component devops`，或运行安装脚本）。旧版助手会拒绝该文件。

@@ -50,3 +50,15 @@ Depois `sudo systemctl restart armor-maintenance`, e no Studio ative **Seguranç
 | `ARMOR_UPDATE_BUNDLE_MAX_MB` | `armor.env` | 300 | o maior ficheiro que o servidor recebe; conta o menor dos dois limites |
 
 O assistente lê as suas definições sempre que as usa.
+
+## As aplicações Android
+
+O mesmo ficheiro pode trazer o APK assinado da aplicação do telemóvel e da do relógio, sozinhos ou juntamente com programas. Cada APK precisa do seu `.sha256` ao lado; qual é a aplicação e a sua versão são lidos do próprio ficheiro.
+
+```
+py -3 scripts/update_bundle.py make --name apps --apk ../ARMOR-ANDROID-CONTROL/dist/release-X.Y.Z/ARMOR-ANDROID-CONTROL-release.apk --apk ../ARMOR-WATCH/dist/release-X.Y.Z/ARMOR-WATCH-release.apk
+```
+
+A máquina deixa-os em `/opt/armor/app-releases`, apenas quando tudo o resto correu bem, e nunca substitui uma aplicação por uma mais antiga. O servidor oferece-as às aplicações da rede local quando **Segurança > Atualizações de aplicações a partir desta máquina** está ligado (ou `ARMOR_APP_UPDATES=1`); um administrador também pode carregar um único APK em **Configuração > Atualizações > Aplicações Android**. Um telemóvel só instala um APK assinado com o mesmo certificado da aplicação que tem, com um código de versão superior, e quando a pessoa carrega no botão. O relógio recebe a sua aplicação através do telemóvel. As aplicações para iPhone e Apple Watch não podem ser instaladas assim: o sistema não o permite.
+
+Um ficheiro com aplicações precisa de um assistente de manutenção que as conheça: atualize primeiro o assistente (`--component devops` num ficheiro sem aplicações, ou o instalador). Um assistente mais antigo recusa o ficheiro.

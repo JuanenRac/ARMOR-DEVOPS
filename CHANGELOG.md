@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The update file can bring the Android apps:** `update_bundle.py make --apk` puts the signed APK of the phone app and of the watch app into the signed file, alone or with programs; the maintenance helper checks them like everything else, says what they would change and, only when everything went well, leaves them in `<prefix>/app-releases`, where the server offers them to the apps on the local network. An app never goes back to an older version. A file with apps needs the helper of this version; a file without them is made as before.
 - The test of the default ports of the firewall reads each port on its own, so the new ports between them do not break it.
 
 ## [0.8.0.2] - Update of the machine from one signed file and separate users for the services

@@ -15,6 +15,7 @@ import os
 import shutil
 import socket
 import stat
+import struct
 import subprocess
 import sys
 import tarfile
@@ -22,12 +23,13 @@ import tempfile
 import threading
 import time
 import unittest
+import zipfile
 from pathlib import Path
 from typing import Any
 
 HERE = Path(__file__).resolve().parent
 TOKEN = "b" * 32
-MODULES = ("armor_maintenance_agent", "armor_update_bundle", "package_component", "update_bundle")
+MODULES = ("armor_maintenance_agent", "armor_update_bundle", "package_component", "apk_info", "update_bundle")
 
 SIGNER = """import os, subprocess, sys, tempfile
 key = os.environ["TEST_SIGNING_KEY"]
@@ -71,6 +73,38 @@ def plain_tar(members: list[tuple[str, bytes]], extra: list[tarfile.TarInfo] | N
 def read_tar(data: bytes) -> list[tuple[str, bytes]]:
     with tarfile.open(fileobj=io.BytesIO(data), mode="r:") as tar:
         return [(member.name, tar.extractfile(member).read()) for member in tar.getmembers()]      # type: ignore[union-attr]
+
+
+def apk(version: str, code: int, watch: bool = False, package: str = "es.electrohobby3d.armor", signed: bool = True) -> bytes:
+    """A zip with a compiled manifest and the mark of an APK signing block before its list of files."""
+    def chunk(kind: int, head: bytes, body: bytes) -> bytes:
+        return struct.pack("<HHI", kind, 8 + len(head), 8 + len(head) + len(body)) + head + body
+
+    strings = ["versionCode", "versionName", "name", "package", "manifest", "uses-feature", package, version, "android.hardware.type.watch"]
+    data, offsets = b"", []
+    for one in strings:
+        offsets.append(len(data))
+        data += struct.pack("<H", len(one)) + one.encode("utf-16-le") + b"\0\0"
+    data += bytes(-len(data) % 4)
+    pool = chunk(0x0001, struct.pack("<IIIII", len(strings), 0, 0, 28 + 4 * len(strings), 0), struct.pack(f"<{len(strings)}I", *offsets) + data)
+    ids = chunk(0x0180, b"", struct.pack("<III", 0x0101021B, 0x0101021C, 0x01010003))
+
+    def attribute(name: int, kind: int, value: int) -> bytes:
+        return struct.pack("<IIIHBBI", 0xFFFFFFFF, name, value if kind == 3 else 0xFFFFFFFF, 8, 0, kind, value)
+
+    def element(name: int, attributes: list[bytes]) -> bytes:
+        return chunk(0x0102, struct.pack("<II", 1, 0xFFFFFFFF), struct.pack("<IIHHHHHH", 0xFFFFFFFF, name, 20, 20, len(attributes), 0, 0, 0) + b"".join(attributes))
+
+    body = pool + ids + element(4, [attribute(0, 0x10, code), attribute(1, 3, 7), attribute(3, 3, 6)]) + (element(5, [attribute(2, 3, 8)]) if watch else b"")
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("AndroidManifest.xml", struct.pack("<HHI", 0x0003, 8, 8 + len(body)) + body)
+        start = buffer.tell()
+    whole = buffer.getvalue()
+    if not signed:
+        return whole
+    end = len(whole) - 22
+    return whole[:start] + b"APK Sig Block 42" + whole[start:end + 16] + struct.pack("<I", start + 16) + whole[end + 20:]
 
 
 class Health(http.server.BaseHTTPRequestHandler):
@@ -221,6 +255,21 @@ class UpdateBundleTest(unittest.TestCase):
         self.put(workspace / "ARMOR-SERVER" / "CHANGELOG.md", "# Changelog\n\n## [Unreleased]\n\n- **A new thing** the server does.\n\n## [0.0.1] - old\n\n- old\n")
         packages = [self.package(work, component, version, **options) for component, version in programs.items()]
         return self.maker.make(name, workspace, work / "out", self.signer(), [], packages)
+
+    def apk_file(self, data: bytes) -> Path:
+        path = Path(tempfile.mkdtemp(dir=self.root)) / "app-release.apk"
+        path.write_bytes(data)
+        (path.parent / (path.name + ".sha256")).write_text(f"{hashlib.sha256(data).hexdigest()} *{path.name}\n", encoding="ascii")
+        return path
+
+    def make_with_apps(self, programs: dict[str, str], apps: list[bytes], **options: Any) -> Path:
+        work = Path(tempfile.mkdtemp(dir=self.root))
+        packages = [self.package(work, component, version, **options) for component, version in programs.items()]
+        return self.maker.make("apps", work / "repos", work / "out", self.signer(), [], packages, [self.apk_file(data) for data in apps])
+
+    def held(self) -> dict[str, bytes]:
+        folder = self.prefix / "app-releases"
+        return {path.stem: path.read_bytes() for path in folder.glob("*.apk")} if folder.is_dir() else {}
 
     def upload(self, data: bytes) -> None:
         (self.prefix / "data" / "update-bundle" / "upload.armorbundle").write_bytes(data)
@@ -473,6 +522,65 @@ class UpdateBundleTest(unittest.TestCase):
         self.assertEqual(report["state"], "rolled_back", report)
         self.assertEqual(report["error"], "scripts_broken")
         self.assertEqual(self.agent.installed_version("devops"), "0.1.0")
+
+    # ---- the Android apps ----
+    def test_apps_travel_in_the_file_and_are_left_where_the_server_reads_them(self) -> None:
+        phone, watch = apk("0.8.1.6", 78), apk("0.0.6", 6, watch=True)
+        plan = self.look(self.make_with_apps(self.NEW, [phone, watch]))
+        self.assertEqual([(row["app"], row["version"], row["version_code"], row["action"]) for row in plan["apps"]], [("phone", "0.8.1.6", 78, "update"), ("watch", "0.0.6", 6, "update")])
+        self.assertEqual(self.held(), {}, "nothing is left before it is asked")
+        report = self.run_install(plan)
+        self.assertEqual(report["state"], "done", report)
+        self.assertEqual([row["state"] for row in report["apps"]], ["installed", "installed"])
+        self.assertEqual(self.held(), {"phone": phone, "watch": watch})
+        self.assertEqual(stat.S_IMODE((self.prefix / "app-releases" / "phone.apk").stat().st_mode), 0o644)
+        self.assertEqual(stat.S_IMODE((self.prefix / "app-releases").stat().st_mode), 0o755)
+
+    def test_a_file_with_only_apps_touches_no_service(self) -> None:
+        report = self.run_install(self.look(self.make_with_apps({}, [apk("0.8.1.6", 78)])))
+        self.assertEqual(report["state"], "done", report)
+        self.assertEqual(self.versions(), self.OLD)
+        self.assertEqual(self.calls.read_text(encoding="utf-8").count("restart"), 0)
+        self.assertEqual(list(self.held()), ["phone"])
+
+    def test_an_app_never_goes_back_to_an_older_version(self) -> None:
+        self.run_install(self.look(self.make_with_apps({}, [apk("0.8.1.6", 78)])))
+        plan = self.look(self.make_with_apps({}, [apk("0.8.1.5", 77)]))
+        self.assertEqual((plan["apps"][0]["action"], plan["apps"][0]["installed"], plan["installable"]), ("older", "0.8.1.6", False))
+        self.assertEqual(self.refused(lambda: self.bundle.install(self.agent, {"plan_id": plan["plan_id"], "downgrade_confirmed": True})), "nothing_to_install")
+        self.assertEqual(self.look(self.make_with_apps({}, [apk("0.8.1.6", 78)]))["apps"][0]["action"], "current")
+
+    def test_when_a_service_is_not_well_the_apps_are_not_left_either(self) -> None:
+        plan = self.look(self.make_with_apps({"server": "0.5.5"}, [apk("0.8.1.6", 78)]))
+        Health.well = lambda: "new server" not in (self.prefix / "current" / "server" / "dist" / "server.mjs").read_text(encoding="utf-8")
+        report = self.run_install(plan)
+        self.assertEqual(report["state"], "rolled_back", report)
+        self.assertEqual(report["apps"][0]["state"], "rolled_back")
+        self.assertEqual(self.held(), {})
+
+    def test_with_new_helper_scripts_the_apps_wait_for_the_watch(self) -> None:
+        self.install_old_scripts()
+        self.run_install(self.look(self.make_with_apps({"devops": "0.2.0"}, [apk("0.8.1.6", 78)], files=self.scripts("0.2.0"))))
+        self.assertEqual(self.held(), {})
+        self.assertEqual(self.bundle.watch(self.agent, pause_s=0), "done")
+        self.assertEqual(list(self.held()), ["phone"])
+
+    def test_a_changed_app_is_refused(self) -> None:
+        members = dict(read_tar(self.make_with_apps(self.NEW, [apk("0.8.1.6", 78)]).read_bytes()))
+        name = "apps/armor-app-phone-0.8.1.6.apk"
+        members[name] = members[name][:-1] + bytes([members[name][-1] ^ 1])
+        self.assert_refused(plain_tar(list(members.items())), "bundle_content_mismatch")
+
+    def test_what_is_not_a_signed_app_of_ours_is_never_packed(self) -> None:
+        for data in (apk("0.8.1.6", 78, signed=False), apk("0.8.1.6", 78, package="com.example.other"), b"not an apk"):
+            with self.assertRaises(SystemExit):
+                self.make_with_apps({}, [data])
+        with self.assertRaises(SystemExit):
+            self.make_with_apps({}, [apk("0.8.1.6", 78), apk("0.8.1.7", 79)])
+        wrong = self.apk_file(apk("0.8.1.6", 78))
+        (wrong.parent / (wrong.name + ".sha256")).write_text("0" * 64, encoding="ascii")
+        with self.assertRaises(SystemExit):
+            self.maker.make("wrong", self.root, wrong.parent / "out", self.signer(), [], [], [wrong])
 
     # ---- through the helper ----
     def test_the_helper_serves_it_and_installing_is_a_sensitive_call(self) -> None:

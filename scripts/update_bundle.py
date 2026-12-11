@@ -7,6 +7,7 @@
 # =============================================================================
 #   python update_bundle.py make --name spring --component server --component studio
 #   python update_bundle.py make --name spring --component network --package downloads/armor-voice-0.4.0.tgz --key D:/keys/releases.pem --out C:/somewhere
+#   python update_bundle.py make --name spring --apk ../ARMOR-ANDROID-CONTROL/dist/release-X.Y.Z/ARMOR-ANDROID-CONTROL-release.apk --apk ../ARMOR-WATCH/dist/release-X.Y.Z/ARMOR-WATCH-release.apk
 #   python update_bundle.py verify dist/bundle-spring/armor-bundle-spring.tar
 #
 # Each --component is packed from its repository next to this one, the way package_component.py does it (the server and Studio must be built first); --package takes
@@ -48,6 +49,7 @@ def _load(name: str) -> Any:
 agent = _load("armor_maintenance_agent")
 bundle_format = _load("armor_update_bundle")
 packager = _load("package_component")
+apk_info = _load("apk_info")
 
 
 def changes_of(repo: Path, version: str) -> list[str]:
@@ -101,14 +103,34 @@ def copy_given(given: Path, stage: Path, signer: list[str]) -> tuple[Path, str, 
     return package, component, version, digest
 
 
-def make(name: str, workspace: Path, out: Path, signer: list[str], components: list[str], packages: list[Path]) -> Path:
+def app_of(given: Path) -> tuple[dict[str, Any], bytes]:
+    """A signed APK of the phone or watch app, with its .sha256 beside it, as its entry of the bundle. Which of the two, and the version, are read from the file."""
+    beside = given.parent / (given.name + ".sha256")
+    if not given.is_file() or not beside.is_file():
+        raise SystemExit(f"{given.name}: the APK and its .sha256 must both be there")
+    data = given.read_bytes()
+    if not beside.read_text(encoding="utf-8").lower().startswith(hashlib.sha256(data).hexdigest()):
+        raise SystemExit(f"{given.name} does not match its .sha256")
+    try:
+        found = apk_info.read_apk(given)
+    except ValueError as error:
+        raise SystemExit(f"{given.name}: {error}") from None
+    if found.package != apk_info.APP_PACKAGE:
+        raise SystemExit(f"{given.name} is not an A.R.M.O.R. app ({found.package})")
+    if not bundle_format.VERSION.fullmatch(found.version_name):
+        raise SystemExit(f"{given.name}: its version {found.version_name!r} is not a release version")
+    app = "watch" if found.watch else "phone"
+    return {"app": app, "version": found.version_name, "version_code": found.version_code, "file": f"apps/armor-app-{app}-{found.version_name}.apk"}, data
+
+
+def make(name: str, workspace: Path, out: Path, signer: list[str], components: list[str], packages: list[Path], apks: list[Path] | None = None) -> Path:
     if not bundle_format.NAME.fullmatch(name):
         raise SystemExit("the name may only hold letters, digits, dot, dash and underscore")
     public = packager.run_signer(signer, ["--public"]).lower()
     if public != packager.trusted_key():
         raise SystemExit("the key that would sign is not the one the machine trusts: it would refuse the bundle")
-    if not components and not packages:
-        raise SystemExit("a bundle holds at least one program: give --component or --package")
+    if not components and not packages and not apks:
+        raise SystemExit("a bundle holds at least one program or app: give --component, --package or --apk")
     target = out / f"armor-bundle-{name}.tar"
     if target.exists():
         raise SystemExit(f"{target} is already there: a bundle is never written over (choose another name)")
@@ -134,9 +156,17 @@ def make(name: str, workspace: Path, out: Path, signer: list[str], components: l
                             "changes": changes_of(repo, version)})
             for suffix in ("", ".sha256", ".sig2"):
                 members.append((inside + suffix, (package.parent / (package.name + suffix)).read_bytes()))
+        apps: list[dict[str, Any]] = []
+        for given in apks or []:
+            entry, data = app_of(given)
+            if any(item["app"] == entry["app"] for item in apps):
+                raise SystemExit(f"the {entry['app']} app is given twice")
+            apps.append(entry)
+            members.append((entry["file"], data))
         files = [{"name": inside, "size": len(data), "sha256": hashlib.sha256(data).hexdigest()} for inside, data in members]
-        manifest = (json.dumps({"schema": bundle_format.SCHEMA, "ecosystem": bundle_format.ECOSYSTEM, "name": name, "components": entries, "files": files},
-                               indent=2, ensure_ascii=True) + "\n").encode("ascii")
+        # A bundle without apps is written as before, so that a helper that does not know them still takes it.
+        described = {"schema": bundle_format.SCHEMA, "ecosystem": bundle_format.ECOSYSTEM, "name": name, "components": entries, **({"apps": apps} if apps else {}), "files": files}
+        manifest = (json.dumps(described, indent=2, ensure_ascii=True) + "\n").encode("ascii")
         signature = (signature_of(signer, bundle_format.signed_message(manifest).decode("ascii")) + "\n").encode("ascii")
         out.mkdir(parents=True, exist_ok=True)
         partial = target.with_name(target.name + ".part")
@@ -171,6 +201,7 @@ def main(argv: list[str] | None = None) -> int:
     build.add_argument("--workspace", type=Path, default=HERE.parent.parent, help="the folder that holds the A.R.M.O.R. repositories")
     build.add_argument("--component", action="append", default=[], help="a program to pack from its repository: server, studio, network, ai, voice or devops (repeat)")
     build.add_argument("--package", action="append", default=[], type=Path, help="a package already built, with its .sha256 beside it (repeat)")
+    build.add_argument("--apk", action="append", default=[], type=Path, help="a signed APK of the phone or watch app, with its .sha256 beside it (repeat)")
     build.add_argument("--out", type=Path, help="the folder it is written to (default: dist/bundle-<name> of this repository)")
     build.add_argument("--key", type=Path, help="the private key file (default: the one the signer reads)")
     build.add_argument("--signer", help="the command that signs (default: node ~/.armor/sign.mjs); it is given --public or --message <text>")
@@ -187,6 +218,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"BUNDLE=OK {found['name']}")
         for item in found["components"]:
             print(f"  {item['component']} {item['version']}")
+        for item in found.get("apps", []):
+            print(f"  app {item['app']} {item['version']} ({item['version_code']})")
         return 0
     if arguments.key:
         if not arguments.key.is_file():
@@ -196,7 +229,7 @@ def main(argv: list[str] | None = None) -> int:
     if signer is None:
         raise SystemExit("there is no signer: it needs node and ~/.armor/sign.mjs, or --signer")
     out = (arguments.out or HERE.parent / "dist" / f"bundle-{arguments.name}").resolve()
-    target = make(arguments.name, arguments.workspace.resolve(), out, signer, arguments.component, [item.resolve() for item in arguments.package])
+    target = make(arguments.name, arguments.workspace.resolve(), out, signer, arguments.component, [item.resolve() for item in arguments.package], [item.resolve() for item in arguments.apk])
     print(f"{target}  {target.with_name(target.name + '.sha256').read_text(encoding='ascii').split()[0]}")
     return 0
 

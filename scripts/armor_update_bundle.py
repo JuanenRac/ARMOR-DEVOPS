@@ -9,7 +9,9 @@
 # these files and nothing else:
 #   * bundle.json and bundle.json.sig: the list of every other file with its size and SHA-256, and for each program its version and what changes. The signature is
 #     Ed25519, by the key of the releases, of the text `armor-bundle/1|<sha256 of bundle.json>`;
-#   * packages/armor-<component>-<version>.tgz with its .sha256 and .sig2: the same signed package the maintenance helper installs from a release.
+#   * packages/armor-<component>-<version>.tgz with its .sha256 and .sig2: the same signed package the maintenance helper installs from a release;
+#   * apps/armor-app-<phone|watch>-<version>.apk, optional: the Android apps the server offers to the phones of the house. They are held to the signed size and SHA-256,
+#     and are put in <prefix>/app-releases only when everything else went well. A bundle may hold apps and no program.
 # The file is treated as hostile: within the size limit, only plain files with these names, the signature checked before anything else of it is read, every file
 # compared with the signed size and SHA-256, and every package's own signature and content checked before anything is unpacked or run. The override that lets an
 # unsigned release in (ARMOR_MAINT_ALLOW_UNSIGNED) does not count here.
@@ -50,7 +52,9 @@ NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,60}$")
 VERSION = re.compile(r"^\d{1,6}(\.\d{1,6}){2,3}$")
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 PLAN_ID = re.compile(r"^[0-9a-f]{24}$")
-MAX_MEMBERS = len(TOP_FILES) + 3 * len(REPOSITORIES)
+APPS = ("phone", "watch")
+APP_MEMBER = re.compile(r"^apps/armor-app-(?:phone|watch)-\d{1,6}(?:\.\d{1,6}){2,3}\.apk$")
+MAX_MEMBERS = len(TOP_FILES) + 3 * len(REPOSITORIES) + len(APPS)
 MAX_MANIFEST_BYTES = 512 * 1024
 MAX_CHANGES = 60
 MAX_CHANGE_CHARS = 400
@@ -115,13 +119,13 @@ def parse_manifest(content: bytes) -> dict[str, Any]:
         raise bad(f"bundle.json is not a {SCHEMA} file")
     if not isinstance(data.get("name"), str) or not NAME.fullmatch(data["name"]):
         raise bad("the name of the bundle is not a plain name")
-    files, components = data.get("files"), data.get("components")
-    if not isinstance(files, list) or not isinstance(components, list) or not 1 <= len(components) <= len(REPOSITORIES):
-        raise bad("bundle.json lists no program, or too many")
+    files, components, apps = data.get("files"), data.get("components"), data.get("apps", [])
+    if not isinstance(files, list) or not isinstance(components, list) or not isinstance(apps, list) or len(components) > len(REPOSITORIES) or len(apps) > len(APPS) or not (components or apps):
+        raise bad("bundle.json lists nothing, or too much")
     listed: set[str] = set()
     for item in files:
         name = item.get("name") if isinstance(item, dict) else None
-        if not isinstance(name, str) or name in listed or not PACKAGE_MEMBER.fullmatch(name):
+        if not isinstance(name, str) or name in listed or not (PACKAGE_MEMBER.fullmatch(name) or APP_MEMBER.fullmatch(name)):
             raise bad("the list of files names something a bundle does not hold")
         if type(item.get("size")) is not int or item["size"] < 0 or not isinstance(item.get("sha256"), str) or not SHA256.fullmatch(item["sha256"]):
             raise bad(f"{name} has no size or SHA-256")
@@ -143,6 +147,18 @@ def parse_manifest(content: bytes) -> dict[str, Any]:
         if not isinstance(changes, list) or len(changes) > MAX_CHANGES or not all(isinstance(line, str) and len(line) <= MAX_CHANGE_CHARS for line in changes):
             raise bad(f"{component}: the list of changes is not a short list of lines")
         used |= wanted
+    kinds: set[str] = set()
+    for item in apps:
+        if not isinstance(item, dict):
+            raise bad("an app of the list is not described")
+        app, version, code = item.get("app"), item.get("version"), item.get("version_code")
+        if app not in APPS or app in kinds or not isinstance(version, str) or not VERSION.fullmatch(version) or type(code) is not int or not 0 < code < 2**31:
+            raise bad("an app of the list is unknown, listed twice or without a version")
+        kinds.add(app)
+        inside = f"apps/armor-app-{app}-{version}.apk"
+        if item.get("file") != inside or inside not in listed:
+            raise bad(f"the {app} app: its file is not there")
+        used.add(inside)
     if used != listed:
         raise bad("a file of the bundle belongs to no program")
     return data
@@ -201,7 +217,8 @@ def check_opened(folder: Path, signed: Callable[[bytes, str], bool], package_mes
             raise Rejected("bundle_bad_signature", f"{path.name} is not signed as {item['component']} {item['version']}")
         unpacked += check_package(path)
         packages[item["component"]] = path
-    return {**manifest, "digest": hashlib.sha256(content).hexdigest(), "unpacked": unpacked, "packages": packages}
+    apps = {item["app"]: folder / item["file"].rsplit("/", 1)[-1] for item in manifest.get("apps", [])}
+    return {**manifest, "digest": hashlib.sha256(content).hexdigest(), "unpacked": unpacked, "packages": packages, "app_files": apps}
 
 
 def open_bundle(bundle: Path, destination: Path, signed: Callable[[bytes, str], bool], package_message: Callable[[str, str, str], bytes], *, max_bytes: int, reserve_bytes: int = 0) -> dict[str, Any]:
@@ -216,7 +233,7 @@ def open_bundle(bundle: Path, destination: Path, signed: Callable[[bytes, str], 
         with tarfile.open(bundle, "r:") as tar:
             members: dict[str, tarfile.TarInfo] = {}
             for member in tar:
-                if not member.isreg() or member.name in members or not (member.name in TOP_FILES or PACKAGE_MEMBER.fullmatch(member.name)):
+                if not member.isreg() or member.name in members or not (member.name in TOP_FILES or PACKAGE_MEMBER.fullmatch(member.name) or APP_MEMBER.fullmatch(member.name)):
                     raise Rejected("bundle_bad_format", f"{member.name[:80]!r} is not a file of a bundle, or is there twice")
                 members[member.name] = member
 
@@ -389,6 +406,45 @@ def rows_of(agent: Any, manifest: dict[str, Any]) -> list[dict[str, Any]]:
     return rows
 
 
+def apps_folder(agent: Any) -> Path:
+    """Where the apps are left for the server, which can read it and cannot write it."""
+    return Path(agent.PREFIX) / "app-releases"
+
+
+def app_rows_of(agent: Any, manifest: dict[str, Any]) -> list[dict[str, Any]]:
+    """What each app of the bundle would do. An app is never put back to an older version: no phone would install it."""
+    rows = []
+    for item in sorted(manifest.get("apps", []), key=lambda one: APPS.index(one["app"])):
+        held = _read_json(apps_folder(agent) / f"{item['app']}.json") if (apps_folder(agent) / f"{item['app']}.apk").is_file() else None
+        code = held.get("version_code") if held else None
+        known = held is not None and type(code) is int
+        action = "update" if not known or item["version_code"] > code else "current" if item["version_code"] == code else "older"
+        rows.append({"app": item["app"], "installed": str(held.get("version", "")) if known else "", "version": item["version"], "version_code": item["version_code"], "action": action})
+    return rows
+
+
+def publish_apps(agent: Any, report: dict[str, Any]) -> list[str]:
+    """Puts the apps of the run where the server offers them, each one whole or not at all. Returns the ones that could not be written."""
+    failed: list[str] = []
+    for row in report.get("apps", []):
+        app = row["app"]
+        try:
+            target = apps_folder(agent)
+            target.mkdir(parents=True, exist_ok=True)
+            os.chmod(target, 0o755)
+            partial = target / f"{app}.apk.new"
+            shutil.copyfile(folder(agent) / "open" / f"armor-app-{app}-{row['version']}.apk", partial)
+            os.chmod(partial, 0o644)
+            os.replace(partial, target / f"{app}.apk")
+            _write_json(target / f"{app}.json", {"version": row["version"], "version_code": row["version_code"]})
+            os.chmod(target / f"{app}.json", 0o644)
+            row["state"] = "installed"
+        except OSError:
+            row["state"] = "failed"
+            failed.append(app)
+    return failed
+
+
 def _signed(agent: Any) -> Callable[[bytes, str], bool]:
     return lambda message, signature: bool(agent._signature_ok(message, signature, None))
 
@@ -398,7 +454,8 @@ def _minimum_free(agent: Any) -> int:
 
 
 def _public(plan: dict[str, Any]) -> dict[str, Any]:
-    return {key: plan[key] for key in ("plan_id", "name", "components", "downgrade", "installable", "created", "expires")}
+    shown = {key: plan[key] for key in ("plan_id", "name", "components", "downgrade", "installable", "created", "expires")}
+    return {**shown, "apps": plan.get("apps", [])}
 
 
 def view(agent: Any) -> dict[str, Any]:
@@ -441,9 +498,10 @@ def plan(agent: Any) -> dict[str, Any]:
         finally:
             incoming.unlink(missing_ok=True)
         rows = rows_of(agent, manifest)
+        apps = app_rows_of(agent, manifest)
         now = time.time()
-        found = {"plan_id": os.urandom(12).hex(), "name": manifest["name"], "digest": manifest["digest"], "components": rows,
-                 "downgrade": any(row["action"] == "downgrade" for row in rows), "installable": any(row["action"] in ACTIONS_THAT_INSTALL for row in rows),
+        found = {"plan_id": os.urandom(12).hex(), "name": manifest["name"], "digest": manifest["digest"], "components": rows, "apps": apps,
+                 "downgrade": any(row["action"] == "downgrade" for row in rows), "installable": any(row["action"] in ACTIONS_THAT_INSTALL for row in [*rows, *apps]),
                  "created": int(now), "expires": int(now) + PLAN_SECONDS}
         _write_json(private / "plan.json", found)
         return _public(found)
@@ -610,6 +668,14 @@ def _clean(private: Path) -> None:
 
 def _close(agent: Any, report: dict[str, Any], state: str, error: str = "", detail: str = "") -> None:
     private = folder(agent)
+    # The apps go last, once everything else is known to be well; a run that goes back leaves the ones that were there.
+    if state == "done":
+        failed = publish_apps(agent, report)
+        if failed:
+            error, detail = "apps_not_written", f"could not write the app: {', '.join(failed)}"
+    else:
+        for row in report.get("apps", []):
+            row["state"] = "rolled_back" if state == "rolled_back" else "failed"
     report.update({"state": state, "error": error, "detail": detail[:200], "finished": int(time.time())})
     if state in ("rolled_back", "rollback_failed"):
         for row in report["components"]:
@@ -681,13 +747,14 @@ def _run(agent: Any, job: Any, manifest: dict[str, Any], wanted: list[dict[str, 
             unit = str(agent.COMPONENTS["devops"]["service"])
             if unit in journal["before"]:
                 agent.systemctl("restart", unit)
-        job.step("health", "running", 20)
-        report["state"] = "checking"
-        save()
-        bad = wait_healthy(agent, journal["before"], chosen["wait_s"], chosen["settle_s"])
-        if bad:
-            raise _Failure("unhealthy", ", ".join(bad))
-        job.step("health", "done")
+        if wanted:                                   # a file that only brings apps touches no service
+            job.step("health", "running", 20)
+            report["state"] = "checking"
+            save()
+            bad = wait_healthy(agent, journal["before"], chosen["wait_s"], chosen["settle_s"])
+            if bad:
+                raise _Failure("unhealthy", ", ".join(bad))
+            job.step("health", "done")
         if any(entry["component"] == "devops" for entry in entries):
             journal.update({"phase": "restarting_helper", "at": int(time.time())})
             report["state"] = "restarting_helper"
@@ -697,9 +764,13 @@ def _run(agent: Any, job: Any, manifest: dict[str, Any], wanted: list[dict[str, 
                 raise _Failure("watcher_failed")
             job.say("the helper restarts in a moment and is watched: if it does not stay up, everything goes back")
         else:
+            if report["apps"]:
+                job.step("apps", "running", 50)
             _close(agent, report, "done")
+            if report["apps"]:
+                job.step("apps", "failed" if report["error"] else "done")
         job.result = {"bundle": report["name"], "outcome": report["state"]}
-        job.finish()
+        job.finish(report["error"])
     except BaseException as error:
         code = getattr(error, "code", "internal_error")
         detail = getattr(error, "detail", "") or ("" if hasattr(error, "code") else type(error).__name__)
@@ -740,8 +811,12 @@ def install(agent: Any, data: dict[str, Any]) -> Any:
         rows = rows_of(agent, manifest)
         if manifest["digest"] != kept["digest"] or [(r["component"], r["installed"], r["action"]) for r in rows] != [(r["component"], r["installed"], r["action"]) for r in kept["components"]]:
             raise agent.Refused(409, "plan_changed")
+        apps = app_rows_of(agent, manifest)
+        if [(r["app"], r["installed"], r["action"]) for r in apps] != [(r["app"], r["installed"], r["action"]) for r in kept.get("apps", [])]:
+            raise agent.Refused(409, "plan_changed")
         wanted = [row for row in rows if row["action"] in ACTIONS_THAT_INSTALL]
-        if not wanted:
+        wanted_apps = [row for row in apps if row["action"] in ACTIONS_THAT_INSTALL]
+        if not wanted and not wanted_apps:
             raise agent.Refused(422, "nothing_to_install")
         if any(row["action"] == "downgrade" for row in wanted) and data.get("downgrade_confirmed") is not True:
             raise agent.Refused(409, "downgrade_not_confirmed")
@@ -753,11 +828,16 @@ def install(agent: Any, data: dict[str, Any]) -> Any:
             component = row["component"]
             parts = ["unpack", "install", *(["stage"] if component == "server" else []), "restart", "check"]
             steps += [(f"{component}.{part}", f"{component}: {part}") for part in parts]
-        steps.append(("health", "every service is well"))
+        if wanted:
+            steps.append(("health", "every service is well"))
+        # With new helper scripts the apps are written by the watch over the restart, after this job has ended.
+        if wanted_apps and not any(row["component"] == "devops" for row in wanted):
+            steps.append(("apps", "the Android apps"))
         job = agent.Job("bundle", steps, label=str(manifest["name"]))
         report = {"name": manifest["name"], "state": "installing", "error": "", "detail": "", "job_id": job.id, "started": int(time.time()), "finished": 0,
                   "downgrade": any(row["action"] == "downgrade" for row in wanted),
-                  "components": [{"component": row["component"], "from": row["installed"], "to": row["version"], "state": "waiting"} for row in wanted]}
+                  "components": [{"component": row["component"], "from": row["installed"], "to": row["version"], "state": "waiting"} for row in wanted],
+                  "apps": [{"app": row["app"], "version": row["version"], "version_code": row["version_code"], "state": "waiting"} for row in wanted_apps]}
         _write_json(private / "report.json", report)
         agent.remember(job)
     finally:
