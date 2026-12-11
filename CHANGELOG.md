@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.8.0.2] - Update of the machine from one signed file and separate users for the services
+
 - `deploy_cm5.sh` accepts `--shared-user` and passes it to the installer.
 - The CI fetches the sibling repositories from the server and the owner it runs on, so it also works on a copy of the ecosystem hosted somewhere else.
 - **The voice, observation and network services have users of their own:** they can no longer read the server's secrets or data, or order anything to the administration helper that runs as root. `--shared-user` gives the earlier behaviour.
