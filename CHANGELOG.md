@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- The test of the default ports of the firewall reads each port on its own, so the new ports between them do not break it.
+
 ## [0.8.0.2] - Update of the machine from one signed file and separate users for the services
 
 - `deploy_cm5.sh` accepts `--shared-user` and passes it to the installer.

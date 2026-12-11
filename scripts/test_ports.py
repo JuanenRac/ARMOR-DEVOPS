@@ -32,7 +32,8 @@ class PortsTests(unittest.TestCase):
         self.assertEqual(shell_default("install_cm5.sh", "MQTT_PORT"), PORTS["mqtt"])
         self.assertEqual(shell_default("install_cm5.sh", "VOICE_PORT"), PORTS["voice"])
         text = (HERE / "firewall_core.sh").read_text(encoding="utf-8")
-        self.assertIn(f'MQTT_PORT="{PORTS["mqtt"]}"; SERVER_PORT="{PORTS["server"]}"; STUDIO_PORT="{PORTS["studio"]}"', text)
+        for name, port in (("MQTT_PORT", "mqtt"), ("SERVER_PORT", "server"), ("STUDIO_PORT", "studio")):
+            self.assertIn(f'{name}="{PORTS[port]}"', text)
 
     def test_the_docker_stack_uses_the_same_numbering(self):
         compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
