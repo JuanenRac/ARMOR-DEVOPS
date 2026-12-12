@@ -44,6 +44,8 @@
         "topic read armor/solar/{name}/history/command",
         "topic write armor/solar/{name}/history/result",
         "topic write armor/solar/{name}/settings/result",
+        "topic write armor/solar/{name}/service/result",
+        "topic write armor/solar/{name}/service/session",
         "topic write armor/health/{name}",
         "topic read armor/control/{name}/command",
         "topic read armor/control/all/command",

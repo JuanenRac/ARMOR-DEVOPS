@@ -25,6 +25,7 @@ OPT_IN = {
     "armor/electrical/+/command": "electrical-switching",
     "armor/solar/+/maintenance/command": "battery-write",
     "armor/solar/+/settings/command": "port-settings",
+    "armor/solar/+/service/command": "battery-service",
     "armor/alarm/+/state": "alarm-state-relay",
     "homeassistant/#": "ha-discovery",
 }

@@ -318,6 +318,29 @@ run remove solar-node-bat-1 >/dev/null
 if grep -q 'bat-1' "$ACL"; then fail "removing the solar node left its battery line in the server's block"; fi
 run remove solar-node-bat-2 >/dev/null
 
+# The service mode of a battery group: reachable only after `battery-service NODE on`, a read for the node and a write for the server on that node's service command topic; the node's answers are part of its role.
+run add solar-node svc-1 >/dev/null
+run add solar-node svc-2 >/dev/null
+if grep -q 'service/command' "$ACL"; then fail "an order of the service mode is reachable before it was turned on"; fi
+grep -qx 'topic write armor/solar/svc-1/service/result' <<<"$(block solar-node-svc-1)" || fail "the solar node cannot answer the service mode"
+grep -qx 'topic write armor/solar/svc-1/service/session' <<<"$(block solar-node-svc-1)" || fail "the solar node cannot tell its service state"
+run battery-service svc-1 on >/dev/null
+grep -qx 'topic read armor/solar/svc-1/service/command' <<<"$(block solar-node-svc-1)" || fail "the solar node cannot read the orders of the service mode after on"
+grep -qx 'topic write armor/solar/svc-1/service/command' <<<"$(block armor-server)" || fail "the server cannot send the orders of the service mode after on"
+if grep -q 'svc-2/service/command' "$ACL"; then fail "battery-service reached another node"; fi
+[[ -f "$WORK/prefix/etc/mosquitto/acl.before-battery-service" ]] || fail "the previous ACL was not kept"
+run battery-service svc-1 on >/dev/null
+[[ "$(grep -c 'svc-1/service/command' "$ACL")" == "2" ]] || fail "battery-service on twice wrote a line twice"
+if run battery-service nobody on >/dev/null 2>&1; then fail "battery-service took a node that does not exist"; fi
+if run battery-service svc-1 maybe >/dev/null 2>&1; then fail "battery-service took a state that is not on or off"; fi
+run battery-service svc-1 off >/dev/null
+if grep -q 'svc-1/service/command' "$ACL"; then fail "battery-service off left a line"; fi
+grep -qx 'topic write armor/solar/svc-1/service/result' <<<"$(block solar-node-svc-1)" || fail "battery-service off took the answers of the node away"
+run battery-service svc-1 on >/dev/null
+run remove solar-node-svc-1 >/dev/null
+if grep -q 'svc-1' "$ACL"; then fail "removing the solar node left its service line in the server's block"; fi
+run remove solar-node-svc-2 >/dev/null
+
 # The signed copy of the state of a panel: one line of the server's block, there only on request.
 if grep -qx 'topic write armor/alarm/+/state' "$ACL"; then fail "the signed copy of the panel state was reachable before it was asked for"; fi
 run alarm-state-relay on >/dev/null
