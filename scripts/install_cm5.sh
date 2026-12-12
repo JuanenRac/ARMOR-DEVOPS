@@ -184,6 +184,16 @@ rollback_current() {
   [[ -n "$previous" && -d "$previous" ]] || return 1
   ln -sfn "$previous" "$prefix/current.new" && mv -Tf "$prefix/current.new" "$prefix/current"
 }
+# A copy of the settings and the data, made before the services that read hostile input get users of their own (the files change hands there): one file only root reads, under backups/.
+# Nothing is made for a first install (nothing to keep). Prints the path of the copy.
+backup_before_own_users() {
+  local prefix="$1" stamp="$2" file
+  [[ -d "$prefix/etc" || -d "$prefix/data" ]] || return 1
+  file="$prefix/backups/before-own-users-$stamp.tar.gz"
+  ( umask 077; { [[ -d "$prefix/backups" ]] || install -d -m 0700 "$prefix/backups"; } && tar -czf "$file" -C "$prefix" $( [[ -d "$prefix/etc" ]] && echo etc ) $( [[ -d "$prefix/data" ]] && echo data ) ) || return 2
+  chmod 0600 "$file"
+  echo "$file"
+}
 [[ "${ARMOR_INSTALL_LIB_ONLY:-0}" == "1" ]] && return 0 2>/dev/null
 
 [[ -n "$PUBLIC_HOST" ]] || { usage >&2; fail "--public-host is required"; }
@@ -308,6 +318,12 @@ fi
 VOICE_USER="$SERVICE_USER"; AI_USER="$SERVICE_USER"; NETWORK_USER="$SERVICE_USER"
 if [[ "$SHARED_USER" -eq 0 ]]; then
   VOICE_USER="$SERVICE_USER-voice"; AI_USER="$SERVICE_USER-ai"; NETWORK_USER="$SERVICE_USER-net"
+  FIRST_OWN=0
+  for own in "$VOICE_USER" "$AI_USER" "$NETWORK_USER"; do id "$own" >/dev/null 2>&1 || FIRST_OWN=1; done
+  if [[ "$FIRST_OWN" -eq 1 ]]; then
+    if SAVED="$(backup_before_own_users "$PREFIX" "$STAMP")"; then say "kept a copy of the settings and the data before the services get users of their own: $SAVED"
+    elif [[ -d "$PREFIX/etc" || -d "$PREFIX/data" ]]; then fail "could not make the copy of the settings and the data that is kept before the services get users of their own"; fi
+  fi
   for own in "$VOICE_USER" "$AI_USER" "$NETWORK_USER"; do
     if ! id "$own" >/dev/null 2>&1; then
       say "creating system user $own"
@@ -397,10 +413,11 @@ if [[ "$WITH_ADMIN" -eq 1 ]]; then
   # Owned by root and not writable by the service user: the unprivileged server must never be able to change what runs as root.
   install -m 0755 -o root -g root "$RELEASE_DIR/scripts/armor_admin_agent.py" "$PREFIX/bin/armor_admin_agent.py"
   install -m 0755 -o root -g root "$RELEASE_DIR/scripts/mqtt_identity.sh" "$PREFIX/bin/mqtt_identity.sh"
+  # The token of the administration helper is read by systemd (as root) when it starts the server and the helper, and by nobody else: not by the group of the services either.
   if [[ ! -f "$PREFIX/etc/armor.admin.env" ]]; then
-    ( umask 0137; printf 'ARMOR_ADMIN_TOKEN=%s\n' "$(head -c 48 /dev/urandom | base64 | tr -d '\n=+/' | head -c 40)" >"$PREFIX/etc/armor.admin.env" )
+    ( umask 0177; printf 'ARMOR_ADMIN_TOKEN=%s\n' "$(head -c 48 /dev/urandom | base64 | tr -d '\n=+/' | head -c 40)" >"$PREFIX/etc/armor.admin.env" )
   fi
-  chown "root:$SERVICE_USER" "$PREFIX/etc/armor.admin.env"; chmod 0640 "$PREFIX/etc/armor.admin.env"
+  chown root:root "$PREFIX/etc/armor.admin.env"; chmod 0600 "$PREFIX/etc/armor.admin.env"
   ADMIN_ENV_LINE="EnvironmentFile=$PREFIX/etc/armor.admin.env
 Environment=ARMOR_ADMIN_SOCKET=/run/armor-admin.sock"
 fi
@@ -427,9 +444,9 @@ if [[ "$WITH_MAINT" -eq 1 ]]; then
   fi
   if [[ ! -f "$PREFIX/etc/armor.maint.env" ]]; then
     # The console stays OFF until somebody turns it on here, on purpose (ARMOR_MAINT_CONSOLE=1).
-    ( umask 0137; printf 'ARMOR_MAINT_TOKEN=%s\n# ARMOR_MAINT_CONSOLE=1\n' "$(head -c 48 /dev/urandom | base64 | tr -d '\n=+/' | head -c 40)" >"$PREFIX/etc/armor.maint.env" )
+    ( umask 0177; printf 'ARMOR_MAINT_TOKEN=%s\n# ARMOR_MAINT_CONSOLE=1\n' "$(head -c 48 /dev/urandom | base64 | tr -d '\n=+/' | head -c 40)" >"$PREFIX/etc/armor.maint.env" )
   fi
-  chown "root:$SERVICE_USER" "$PREFIX/etc/armor.maint.env"; chmod 0640 "$PREFIX/etc/armor.maint.env"
+  chown root:root "$PREFIX/etc/armor.maint.env"; chmod 0600 "$PREFIX/etc/armor.maint.env"
   MAINT_ENV_LINE="EnvironmentFile=$PREFIX/etc/armor.maint.env
 Environment=ARMOR_MAINT_SOCKET=/run/armor-maint.sock"
 fi

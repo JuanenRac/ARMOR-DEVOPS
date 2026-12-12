@@ -34,6 +34,25 @@ check test "$(readlink "$WORK/p/current")" = "$WORK/p/releases/new"
 check grep -q 'preflight_free_space "\$PREFIX"' "$HERE/install_cm5.sh"
 check grep -q 'rollback_current "\$PREFIX" "\$PREVIOUS_RELEASE"' "$HERE/install_cm5.sh"
 
+# the copy kept before the services get users of their own: the settings and the data, in one file only root reads, and nothing for a first install
+out="$(lib backup_before_own_users "$WORK/none" 20300101-000000)"; st=$?
+check test "$st" -eq 1
+check test ! -e "$WORK/none/backups"
+mkdir -p "$WORK/q/etc" "$WORK/q/data/sub" "$WORK/q/releases/x" "$WORK/q/backups"
+echo "ARMOR_INGEST_TOKEN=not-a-real-token" >"$WORK/q/etc/armor.env"; echo "{}" >"$WORK/q/data/sub/users.json"; echo "old" >"$WORK/q/releases/x/file"; echo "older" >"$WORK/q/backups/older.tar.gz"
+made="$(lib backup_before_own_users "$WORK/q" 20300101-000000)"; st=$?
+check test "$st" -eq 0
+check test "$made" = "$WORK/q/backups/before-own-users-20300101-000000.tar.gz"
+check test -f "$made"
+check test "$(stat -c %a "$made")" = "600"
+listing="$(tar -tzf "$made")"
+check grep -q "etc/armor.env" <<<"$listing"
+check grep -q "data/sub/users.json" <<<"$listing"
+check test -z "$(grep -E "releases/|backups/" <<<"$listing")"
+# the installer takes it before it makes the first user of its own, and stops when it cannot
+check grep -q 'backup_before_own_users "\$PREFIX"' "$HERE/install_cm5.sh"
+check test "$(grep -n 'backup_before_own_users "\$PREFIX"' "$HERE/install_cm5.sh" | head -1 | cut -d: -f1)" -lt "$(grep -n 'creating system user \$own' "$HERE/install_cm5.sh" | head -1 | cut -d: -f1)"
+
 echo "$CHECKS checks, $FAILED failures"
 if [[ "$FAILED" -ne 0 ]]; then exit 1; fi
 echo "ARMOR_DEVOPS_INSTALL_ROLLBACK=PASS"

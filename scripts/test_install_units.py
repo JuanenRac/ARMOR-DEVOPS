@@ -28,6 +28,14 @@ class InstallUnitsTest(unittest.TestCase):
         self.assertIn('VOICE_USER="$SERVICE_USER-voice"; AI_USER="$SERVICE_USER-ai"; NETWORK_USER="$SERVICE_USER-net"', SCRIPT)
         self.assertIn('install -d -o root -g "$SERVICE_USER" -m 0750 "$PREFIX/etc"', SCRIPT)   # the secrets stay closed to them
 
+    def test_the_tokens_of_the_two_helpers_that_run_as_root_are_read_by_root_only(self):
+        for name in ("armor.admin.env", "armor.maint.env"):
+            self.assertIn(f'chown root:root "$PREFIX/etc/{name}"; chmod 0600 "$PREFIX/etc/{name}"', SCRIPT, name)
+            self.assertNotIn(f'chown "root:$SERVICE_USER" "$PREFIX/etc/{name}"', SCRIPT, name)
+        # the units that need them have systemd read the files (as root), so the services themselves never open them
+        for name in ("armor-admin.service",):
+            self.assertIn("EnvironmentFile=$PREFIX/etc/armor.admin.env", unit(name).splitlines(), name)
+
     def test_the_alarm_and_the_broker_are_not_put_behind(self):
         for name in ("armor-server.service", "armor-mosquitto.service"):
             lines = unit(name).splitlines()
