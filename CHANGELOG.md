@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.8.0.3] - Service mode of battery groups in the broker, safer helper tokens and Android apps in the update file
+
 - **The broker knows the service mode of a battery group:** a solar node may write `armor/solar/NODE/service/result` and `.../service/session` (the copy of the table of roles is the current one), and the new `mqtt_identity.sh battery-service NODE on|off` (off in every install, like the line for writing to batteries) lets the server publish `armor/solar/NODE/service/command` and the node read it. Without it the server's orders of the mode do not reach the node. Not tried on the CM5.
 - **The tokens of the administration helper and of the maintenance helper are readable by root only:** `armor.admin.env` and `armor.maint.env` are `root:root` with mode 0600 (a new file is made with that mode, an existing one is changed on the next upgrade); systemd reads them when it starts the units, so the group of the services no longer can. Not tried on the CM5.
 - **The first upgrade that gives the services users of their own keeps a copy before it changes anything:** the settings and the data go to `backups/before-own-users-<time>.tar.gz` (root only; nothing for a first install; the upgrade stops if the copy cannot be made). Not tried on the CM5.
