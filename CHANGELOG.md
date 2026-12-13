@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **No workflow runs on a timer any more:** the scheduled triggers (and the notice sent to the central dashboard, where there was one) are removed, so GitHub Actions only works on the software of this repository when it changes or when a person starts it.
+
 ## [0.8.0.3] - Service mode of battery groups in the broker, safer helper tokens and Android apps in the update file
 
 - **The broker knows the service mode of a battery group:** a solar node may write `armor/solar/NODE/service/result` and `.../service/session` (the copy of the table of roles is the current one), and the new `mqtt_identity.sh battery-service NODE on|off` (off in every install, like the line for writing to batteries) lets the server publish `armor/solar/NODE/service/command` and the node read it. Without it the server's orders of the mode do not reach the node. Not tried on the CM5.
