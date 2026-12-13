@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Speech programs for the voice gateway:** `scripts/voice_engines` installs Vosk (speech to text) and Piper (text to speech) in Spanish and English on the machine of the gateway, checks every model against its SHA-256 and writes the two settings the gateway reads. It only says what it would do unless `--apply` is given. Tried on a PC with a sentence spoken by one program and heard by the other; not yet installed on a CM5 or tried with a microphone.
 - **No workflow runs on a timer any more:** the scheduled triggers (and the notice sent to the central dashboard, where there was one) are removed, so GitHub Actions only works on the software of this repository when it changes or when a person starts it.
 
 ## [0.8.0.3] - Service mode of battery groups in the broker, safer helper tokens and Android apps in the update file
