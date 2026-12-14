@@ -10,7 +10,7 @@ import sys
 import wave
 from pathlib import Path
 
-LANGUAGES = ("es", "en")
+LANGUAGES = ("es", "en", "de", "fr", "it", "pt", "zh")   # Piper has no Japanese voice: the gateway then answers in text only
 RATE = 16_000
 
 
@@ -39,6 +39,9 @@ def main() -> int:
         return 2
     text = sys.stdin.buffer.read().decode("utf-8", "replace").strip()
     if not text:
+        return 2
+    if not (Path(__file__).resolve().parent / "models" / f"tts-{language}.onnx").is_file():
+        print(f"the voice for {language!r} is not installed", file=sys.stderr)
         return 2
     try:
         from piper_tts import PiperVoice

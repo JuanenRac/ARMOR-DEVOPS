@@ -10,13 +10,16 @@ import sys
 import wave
 from pathlib import Path
 
-LANGUAGES = ("es", "en")
+LANGUAGES = ("es", "en", "de", "fr", "it", "pt", "ja", "zh")
 
 
 def main() -> int:
     language = os.environ.get("ARMOR_VOICE_LANGUAGE", "en")
     if language not in LANGUAGES:
         print(f"no speech model for the language {language!r}", file=sys.stderr)
+        return 2
+    if not (Path(__file__).resolve().parent / "models" / f"stt-{language}").is_dir():
+        print(f"the speech model for {language!r} is not installed", file=sys.stderr)
         return 2
     from vosk import KaldiRecognizer, Model, SetLogLevel
     SetLogLevel(-1)
