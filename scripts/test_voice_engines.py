@@ -26,11 +26,14 @@ if BASH and "system32" in BASH.lower():          # the launcher of the Windows s
     BASH = None
 
 
-def load(name: str, folder: Path):
-    spec = importlib.util.spec_from_file_location(f"{name}_under_test", folder / f"{name}.py")
+def load(name: str, folder: Path | None = None):
+    """The program of the repository; with a folder, it looks for its models there (the code run is always the one of the repository, so the coverage counts it)."""
+    spec = importlib.util.spec_from_file_location(f"{name}_under_test", ENGINES / f"{name}.py")
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    if folder is not None:
+        module.__file__ = str(folder / f"{name}.py")
     return module
 
 
@@ -166,8 +169,8 @@ class ModelTableTests(unittest.TestCase):
             self.assertIn(code.group(1), self.known, name)
 
     def test_the_two_programs_name_the_languages_the_installer_installs(self):
-        stt = load("stt", ENGINES)
-        tts = load("tts", ENGINES)
+        stt = load("stt")
+        tts = load("tts")
         self.assertEqual(sorted(stt.LANGUAGES), sorted(self.known))
         self.assertEqual(sorted(tts.LANGUAGES), sorted(set(self.known) - {"ja"}))
 
@@ -191,7 +194,6 @@ class SpeechToTextTests(unittest.TestCase):
     def setUp(self):
         self.folder = Path(tempfile.mkdtemp(prefix="armor-stt-"))
         self.addCleanup(shutil.rmtree, self.folder, True)
-        shutil.copy(ENGINES / "stt.py", self.folder / "stt.py")
         self.stt = load("stt", self.folder)
         self.calls: list[object] = []
 
@@ -300,7 +302,6 @@ class TextToSpeechTests(unittest.TestCase):
     def setUp(self):
         self.folder = Path(tempfile.mkdtemp(prefix="armor-tts-"))
         self.addCleanup(shutil.rmtree, self.folder, True)
-        shutil.copy(ENGINES / "tts.py", self.folder / "tts.py")
         self.tts = load("tts", self.folder)
         self.spoken: list[str] = []
 
