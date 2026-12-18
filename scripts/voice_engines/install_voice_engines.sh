@@ -12,12 +12,13 @@
 set -euo pipefail
 
 PREFIX="/opt/armor"; APPLY=0; LANGUAGES="es,en"
+usage() { echo "usage: $0 [--apply] [--prefix DIR] [--languages es,en,...]" >&2; exit 2; }
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --apply) APPLY=1; shift ;;
-    --prefix) PREFIX="$2"; shift 2 ;;
-    --languages) LANGUAGES="${2:-}"; shift 2 ;;
-    *) echo "usage: $0 [--apply] [--prefix DIR] [--languages es,en,...]" >&2; exit 2 ;;
+    --prefix) [[ $# -ge 2 ]] || usage; PREFIX="$2"; shift 2 ;;
+    --languages) [[ $# -ge 2 ]] || usage; LANGUAGES="$2"; shift 2 ;;
+    *) usage ;;
   esac
 done
 

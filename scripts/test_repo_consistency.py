@@ -137,6 +137,53 @@ class PythonFileTests(unittest.TestCase):
             self.assertNotRegex(text, r"open\(ROOT[^)]*['\"]w", path.name)
 
 
+class ScriptsInFoldersTests(unittest.TestCase):
+    """The scripts that live in a folder of their own under scripts/ (the speech programs of the voice gateway) are held to the same rules as the ones next to them."""
+
+    SHELL = sorted(p for p in SCRIPTS.glob("*/*.sh"))
+    PYTHON = sorted(p for p in SCRIPTS.glob("*/*.py"))
+
+    def test_there_are_scripts_in_folders_to_check(self):
+        self.assertTrue(self.SHELL)
+        self.assertTrue(self.PYTHON)
+
+    def test_the_shell_scripts_are_well_formed_and_stop_at_the_first_error(self):
+        for path in self.SHELL:
+            text = path.read_text(encoding="utf-8")
+            self.assertRegex(text.splitlines()[0], r"^#!/usr/bin/(env )?(bash|sh)$", path.name)
+            self.assertRegex(text, r"(?m)^set -[euo]+(o pipefail)?", path.name)
+            self.assertNotIn(b"\r", path.read_bytes(), path.name)
+            self.assertNotRegex(text, r"(curl|wget)[^\n|]*\|\s*(sudo\s+)?(ba)?sh\b", path.name)
+            self.assertNotRegex(text, r"rm -rf\s+/(\s|$)", path.name)
+
+    def test_the_shell_scripts_are_stored_executable(self):
+        git = shutil.which("git")
+        if not git or not (ROOT / ".git").exists():
+            self.skipTest("not a git checkout")
+        done = subprocess.run([git, "ls-files", "-s", "--", "scripts/*/*.sh"], cwd=ROOT, capture_output=True, text=True, check=False)
+        modes = [line.split()[0] for line in done.stdout.splitlines()]
+        self.assertTrue(modes)
+        self.assertEqual(set(modes), {"100755"})
+
+    @unittest.skipUnless(BASH, "needs a bash that reads these paths")
+    def test_the_shell_scripts_pass_the_syntax_check_of_bash(self):
+        for path in self.SHELL:
+            done = subprocess.run([BASH, "-n", path.as_posix()], capture_output=True, text=True, check=False)
+            self.assertEqual(done.returncode, 0, f"{path.name}: {done.stderr}")
+
+    def test_the_python_programs_parse_and_hold_no_literal_secret(self):
+        for path in self.PYTHON:
+            text = path.read_text(encoding="utf-8")
+            ast.parse(text, filename=str(path))
+            self.assertNotIn("\r", text, path.name)
+            self.assertNotRegex(text, r"\b(ghp_|github_pat_|xox[bp]-|sk-[A-Za-z0-9]{20})", path.name)
+
+    def test_the_installer_of_a_folder_finds_the_programs_it_copies(self):
+        for path in self.SHELL:
+            for program in re.findall(r'\$HERE/([A-Za-z0-9_]+\.py)', path.read_text(encoding="utf-8")):
+                self.assertTrue((path.parent / program).is_file(), f"{path.name} copies {program}")
+
+
 class DataFileTests(unittest.TestCase):
     JSON_FILES = [ROOT / "armor.project.json", SCRIPTS / "ports.json", SCRIPTS / "node_roles.json", SCRIPTS / "env_masking.json",
                   ROOT / "docs" / "architecture.json", ROOT / "docs" / "structure.json", ROOT / "docs" / "coverage_threshold.json"]
@@ -343,6 +390,50 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn("--source=scripts", text)
         self.assertIn("--branch", text)
         self.assertIn("unittest discover -s scripts", text)
+
+    @staticmethod
+    def run_blocks(text: str) -> list[tuple[int, str]]:
+        """The (line number, line) of every line that is part of a `run:` step, read without a YAML library: the lines after the key that are indented deeper than it."""
+        found: list[tuple[int, str]] = []
+        lines = text.splitlines()
+        index = 0
+        while index < len(lines):
+            match = re.match(r"^(\s*)(?:-\s+)?run:\s*(.*)$", lines[index])
+            index += 1
+            if not match:
+                continue
+            indent = len(match.group(1)) + (2 if lines[index - 1].lstrip().startswith("- ") else 0)
+            if match.group(2) and not match.group(2).startswith(("|", ">")):
+                found.append((index, match.group(2)))
+                continue
+            while index < len(lines) and (not lines[index].strip() or len(lines[index]) - len(lines[index].lstrip()) > indent):
+                found.append((index + 1, lines[index]))
+                index += 1
+        return found
+
+    def test_no_run_step_holds_an_expression_of_the_workflow(self):
+        # an expression is replaced by its text before the shell reads the line, so anything an attacker can write (a branch name, a title) could become a command: the values go through env
+        for path in self.WORKFLOWS:
+            for number, line in self.run_blocks(path.read_text(encoding="utf-8")):
+                self.assertNotIn("${{", line, f"{path.name}:{number}: pass the value through env")
+
+    def test_the_reader_of_run_steps_finds_them(self):
+        text = "steps:\n  - name: a\n    run: echo one\n  - name: b\n    run: |\n      echo two\n      echo ${{ x }}\n\n      echo three\n    env:\n      V: ${{ y }}\n  - run: >-\n      echo four\n"
+        self.assertEqual([line.strip() for _n, line in self.run_blocks(text)], ["echo one", "echo two", "echo ${{ x }}", "", "echo three", "echo four"])
+
+    def test_every_job_that_runs_steps_has_a_time_limit(self):
+        checked = 0
+        for path in self.WORKFLOWS:
+            text = path.read_text(encoding="utf-8")
+            jobs = text.split("\njobs:\n", 1)
+            self.assertEqual(len(jobs), 2, path.name)
+            for job in re.split(r"(?m)^  (?=[A-Za-z0-9_-]+:\s*$)", jobs[1])[1:]:
+                name = job.split(":", 1)[0]
+                if re.search(r"(?m)^    uses: ", job):                # a call of a shared workflow takes its limits from the workflow it calls
+                    continue
+                self.assertRegex(job, r"(?m)^    timeout-minutes: \d+", f"{path.name}: job {name}")
+                checked += 1
+        self.assertGreater(checked, 12)
 
     def test_the_workflows_do_not_print_secrets_into_the_log(self):
         for path in self.WORKFLOWS:
