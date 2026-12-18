@@ -397,5 +397,159 @@ class TextToSpeechTests(unittest.TestCase):
         self.assertEqual(self.spoken[1], "caf�")
 
 
+def frame(data: bytes) -> bytes:
+    return len(data).to_bytes(4, "big") + data
+
+
+def answers(data: bytes) -> list[tuple[int, bytes]]:
+    """The frames a resident program wrote: status and payload."""
+    found = []
+    while data:
+        status, size = data[0], int.from_bytes(data[1:5], "big")
+        found.append((status, data[5:5 + size]))
+        data = data[5 + size:]
+    return found
+
+
+class ClosedGrammarTests(SpeechToTextTests):
+    """Runs the tests above again with no grammar set, and adds what the grammar changes."""
+
+    def grammar_vosk(self, heard: str):
+        calls = self.calls
+
+        class Recogniser:
+            def __init__(self, model, rate, grammar=None):
+                calls.append(("grammar", grammar))
+
+            def AcceptWaveform(self, chunk):
+                return False
+
+            def FinalResult(self):
+                return '{"text": "%s"}' % heard
+
+        module = types.ModuleType("vosk")
+        module.__dict__.update(Model=lambda path: calls.append(("model", Path(path).name)), KaldiRecognizer=Recogniser, SetLogLevel=lambda level: None)
+        return mock.patch.dict(sys.modules, {"vosk": module})
+
+    def test_the_closed_grammar_of_the_gateway_is_given_to_the_recogniser_and_unknown_words_are_dropped(self):
+        self.install_model("en")
+        grammar = '["arm the system","yes","[unk]"]'
+        with mock.patch.dict(os.environ, {"ARMOR_VOICE_ENGINE_GRAMMAR": grammar}), self.grammar_vosk("[unk] arm the system [unk]"):
+            code, out, _ = self.run_main(wave_bytes(10))
+        self.assertEqual((code, out), (0, "arm the system"))
+        self.assertIn(("grammar", grammar), self.calls)
+
+    def test_without_a_grammar_the_recogniser_is_free(self):
+        self.install_model("en")
+        with mock.patch.dict(os.environ, {}), self.grammar_vosk("hello"):
+            os.environ.pop("ARMOR_VOICE_ENGINE_GRAMMAR", None)
+            code, out, _ = self.run_main(wave_bytes(10))
+        self.assertEqual((code, out), (0, "hello"))
+        self.assertIn(("grammar", None), self.calls)
+
+    def test_a_grammar_that_is_not_a_list_of_phrases_is_refused_and_not_replaced_by_free_recognition(self):
+        self.install_model("en")
+        for bad in ("not json", "{}", "[]", "[1]", '[""]'):
+            with mock.patch.dict(os.environ, {"ARMOR_VOICE_ENGINE_GRAMMAR": bad}), self.grammar_vosk("hello"):
+                code, out, error = self.run_main(wave_bytes(10))
+            self.assertEqual((code, out), (2, ""), bad)
+            self.assertIn("is not a JSON list of phrases", error, bad)
+        self.assertEqual(self.calls, [])
+
+
+class ResidentTests(unittest.TestCase):
+    def setUp(self):
+        self.folder = Path(tempfile.mkdtemp(prefix="armor-resident-"))
+        self.addCleanup(shutil.rmtree, self.folder, True)
+        (self.folder / "models" / "stt-en").mkdir(parents=True)
+        (self.folder / "models" / "tts-en.onnx").write_bytes(b"model")
+
+    def test_the_two_programs_share_the_same_frames(self):
+        for name in ("stt", "tts"):
+            program = load(name, self.folder)
+            out = io.BytesIO()
+            code = program.serve(lambda data: (0, data.upper()), io.BytesIO(frame(b"one") + frame(b"two")), out)
+            self.assertEqual(code, 0)
+            self.assertEqual(answers(out.getvalue()), [(0, b""), (0, b"ONE"), (0, b"TWO")], name)
+
+    def test_a_request_that_fails_is_answered_and_the_program_goes_on(self):
+        program = load("stt", self.folder)
+
+        def answer(data):
+            if data == b"bad":
+                raise ValueError("no")
+            return 0, data
+
+        out = io.BytesIO()
+        with mock.patch.object(sys, "stderr", io.StringIO()) as error:
+            self.assertEqual(program.serve(answer, io.BytesIO(frame(b"bad") + frame(b"good")), out), 0)
+        self.assertEqual(answers(out.getvalue()), [(0, b""), (1, b""), (0, b"good")])
+        self.assertIn("ValueError", error.getvalue())
+
+    def test_a_cut_input_ends_the_program_and_a_length_that_makes_no_sense_ends_it_with_an_error(self):
+        for name in ("stt", "tts"):
+            program = load(name, self.folder)
+            for data, code in ((b"\x00\x00", 0), (b"\x00\x00\x00\x09abc", 0), (b"\xff\xff\xff\xff", 2)):
+                out = io.BytesIO()
+                self.assertEqual(program.serve(lambda request: (0, request), io.BytesIO(data), out), code, (name, data))
+                self.assertEqual(answers(out.getvalue()), [(0, b"")])
+
+    def test_the_hearing_program_loads_its_model_once_for_all_the_requests(self):
+        program = load("stt", self.folder)
+        loaded: list[str] = []
+
+        class Recogniser:
+            def __init__(self, model, rate):
+                pass
+
+            def AcceptWaveform(self, chunk):
+                return False
+
+            def FinalResult(self):
+                return '{"text": "status"}'
+
+        module = types.ModuleType("vosk")
+        module.__dict__.update(Model=lambda path: loaded.append(path), KaldiRecognizer=Recogniser, SetLogLevel=lambda level: None)
+        data = frame(wave_bytes(10)) + frame(wave_bytes(10, channels=2)) + frame(wave_bytes(10))
+        with mock.patch.dict(sys.modules, {"vosk": module}), mock.patch.dict(os.environ, {"ARMOR_VOICE_LANGUAGE": "en"}), Streams(data) as streams:
+            os.environ.pop("ARMOR_VOICE_ENGINE_GRAMMAR", None)
+            self.assertEqual(program.main(["--serve"]), 0)
+        self.assertEqual(len(loaded), 1)
+        self.assertEqual(answers(streams.stdout.buffer.getvalue()), [(0, b""), (0, b"status"), (2, b""), (0, b"status")])
+
+    def test_the_speaking_program_loads_its_voice_once_for_all_the_requests(self):
+        program = load("tts", self.folder)
+        loaded: list[str] = []
+
+        class Voice:
+            @staticmethod
+            def load(path):
+                loaded.append(path)
+                return Voice()
+
+            def synthesize_wav(self, text, out):
+                out.setnchannels(1)
+                out.setsampwidth(2)
+                out.setframerate(16000)
+                out.writeframes(b"\x01\x00" * len(text))
+
+        module = types.ModuleType("piper_tts")
+        module.__dict__["PiperVoice"] = Voice
+        with mock.patch.dict(sys.modules, {"piper_tts": module}), mock.patch.dict(os.environ, {"ARMOR_VOICE_LANGUAGE": "en"}), Streams(frame(b"ab") + frame(b"  ") + frame(b"abcd")) as streams:
+            self.assertEqual(program.main(["--serve"]), 0)
+        self.assertEqual(len(loaded), 1)
+        found = answers(streams.stdout.buffer.getvalue())
+        self.assertEqual([status for status, _payload in found], [0, 0, 2, 0])
+        with wave.open(io.BytesIO(found[3][1]), "rb") as audio:
+            self.assertEqual(audio.getnframes(), 4)
+
+    def test_a_resident_program_without_its_model_ends_without_saying_it_is_ready(self):
+        for name, language in (("stt", "es"), ("tts", "es")):
+            program = load(name, self.folder)
+            with mock.patch.dict(os.environ, {"ARMOR_VOICE_LANGUAGE": language}), Streams() as streams:
+                self.assertEqual(program.main(["--serve"]), 2)
+            self.assertEqual(streams.stdout.buffer.getvalue(), b"", name)
+
+
 if __name__ == "__main__":
     unittest.main()

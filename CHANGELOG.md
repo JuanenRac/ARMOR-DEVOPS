@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The speech programs can stay running, and the hearing one follows a closed grammar:** `stt.py --serve` and `tts.py --serve` load their model once, say they are ready and then answer one request after another over their standard input and output (four bytes of length and the data in; a status byte, the length and the result out). The voice gateway uses that form only when its resident engines are switched on; without the option each program does one turn and ends, as before. `stt.py` now gives Vosk the list of `ARMOR_VOICE_ENGINE_GRAMMAR` when the gateway sets it (its closed grammar, off by default) and drops the `[unk]` it writes for other words; a value that is not a list of phrases is refused, never replaced by free recognition. Tested with stand-ins for Vosk and Piper; not tried with the real models or on the CM5. An installation gets the new programs by running `install_voice_engines.sh --apply` again.
+
 - The generated README files (eight languages) are regenerated from the current sources, so the figures they state (test counts and the like) match the repository again.
 
 ## [0.8.0.5] - More reliable speech programs and installer, safer update uploads and many new tests
