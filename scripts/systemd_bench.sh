@@ -64,7 +64,7 @@ check "the root agents run as root and the server does not" bash -c 'pid="$(syst
 # Owners and modes of what holds secrets.
 check "armor.env is root:armor and not readable by others" bash -c '[[ "$(stat -c "%U:%G %a" /opt/armor/etc/armor.env)" == "root:armor 640" ]]'
 check "armor.mqtt.env is root:armor and not readable by others" bash -c '[[ "$(stat -c "%U:%G %a" /opt/armor/etc/armor.mqtt.env)" == "root:armor 640" ]]'
-check "the data folder belongs to the service account" bash -c '[[ "$(stat -c "%U %a" /opt/armor/data)" == "armor 750" ]]'
+check "the data folder belongs to the service account" bash -c '[[ "$(stat -c "%U %a" /opt/armor/data)" == "armor 751" ]]'
 check "the secrets are not in the unit files" bash -c '! grep -qE "TOKEN=|PASSWORD=" /etc/systemd/system/armor-*.service'
 
 # A broker identity made by the script reaches the broker for real.

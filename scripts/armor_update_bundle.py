@@ -362,6 +362,9 @@ def take_upload(upload: Path, destination: Path, limit: int, reserve: int) -> No
             os.close(directory)
         raise Rejected("bundle_bad_format", "the file cannot be opened") from None
     try:
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):         # a folder opens, but cannot be read as a file
+            os.close(descriptor)
+            raise Rejected("bundle_bad_format", "it is not a plain file")
         with os.fdopen(descriptor, "rb") as source:
             info = os.fstat(source.fileno())
             if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
@@ -419,7 +422,7 @@ def app_rows_of(agent: Any, manifest: dict[str, Any]) -> list[dict[str, Any]]:
         code = held.get("version_code") if held else None
         known = held is not None and type(code) is int
         action = "update" if not known or item["version_code"] > code else "current" if item["version_code"] == code else "older"
-        rows.append({"app": item["app"], "installed": str(held.get("version", "")) if known else "", "version": item["version"], "version_code": item["version_code"], "action": action})
+        rows.append({"app": item["app"], "installed": str(held.get("version", "")) if held is not None and known else "", "version": item["version"], "version_code": item["version_code"], "action": action})
     return rows
 
 

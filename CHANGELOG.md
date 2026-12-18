@@ -4,6 +4,13 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **An upload that is a folder is refused with a name, not with a crash:** when the place where the server leaves the update file holds a folder, the helper now answers `bundle_bad_format` instead of failing with an unhandled error.
+- The test of the real systemd bench asks for the data folder to be `armor 751`, the mode the installer gives it so that the services with users of their own can pass through to their own folder inside it.
+- New tests of the update from one file: every way the list of a bundle can be wrong, the headers, the packages and the opening of the file, how a bundle is made and refused, how the apps are read from their APK and what the helper tells about them, so that the coverage is above its floor again.
+
+## [0.8.0.4] - Speech programs for the voice gateway in eight languages and no timers in the workflows
+
+- The list of the apps of an update file reads the version of the app held on the machine only when there is a record of it, so the type check of the scripts passes again.
 - **The speech programs can be installed in eight languages:** `install_voice_engines.sh --languages es,en,de,fr,it,pt,ja,zh` (default Spanish and English, English always) installs the chosen Vosk and Piper models, each checked against its SHA-256. There is no Japanese speaking voice: Japanese is heard and answered in text. Not tried on the machine of the gateway.
 - **Speech programs for the voice gateway:** `scripts/voice_engines` installs Vosk (speech to text) and Piper (text to speech) in Spanish and English on the machine of the gateway, checks every model against its SHA-256 and writes the two settings the gateway reads. It only says what it would do unless `--apply` is given. Tried on a PC with a sentence spoken by one program and heard by the other; not yet installed on a CM5 or tried with a microphone.
 - **No workflow runs on a timer any more:** the scheduled triggers (and the notice sent to the central dashboard, where there was one) are removed, so GitHub Actions only works on the software of this repository when it changes or when a person starts it.
