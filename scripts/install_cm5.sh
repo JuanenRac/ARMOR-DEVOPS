@@ -477,12 +477,12 @@ if [[ "$WITH_VOICE" -eq 1 ]]; then
   chown "root:$SERVICE_USER" "$PREFIX/etc/armor.voice.server"; chmod 0640 "$PREFIX/etc/armor.voice.server"
   if [[ ! -f "$PREFIX/etc/armor.voice.engines" ]]; then
     ( umask 0137; cat >"$PREFIX/etc/armor.voice.engines" <<'ENGINES'
-# The speech programs of the gateway (none is installed with it). Each reads its input on the standard input and writes its result on the standard output; no shell is used.
+# The speech programs of the gateway (none is installed with it; scripts/voice_engines/install_voice_engines.sh --apply installs Vosk and Piper and writes the two lines below). Each reads its input on the standard input and writes its result on the standard output; no shell is used.
 # Speech to text: gets a WAVE file (16 kHz, 16-bit, mono), writes the words. Text to speech: gets the words, writes a WAVE file (16 kHz, 16-bit, mono).
 # The programs run with a short environment (PATH, HOME, LANG, TMPDIR and the variables that start with ARMOR_VOICE_ENGINE_). They share the 256 MB of the service: a model that needs
 # more asks for a higher MemoryMax in a drop-in of armor-voice.service.
-#ARMOR_VOICE_STT_COMMAND=/opt/armor/voice-engines/stt.sh
-#ARMOR_VOICE_TTS_COMMAND=/opt/armor/voice-engines/tts.sh
+#ARMOR_VOICE_STT_COMMAND=/opt/armor/voice-engines/venv/bin/python /opt/armor/voice-engines/stt.py
+#ARMOR_VOICE_TTS_COMMAND=/opt/armor/voice-engines/venv/bin/python /opt/armor/voice-engines/tts.py
 ENGINES
     )
     chown "root:$SERVICE_USER" "$PREFIX/etc/armor.voice.engines"; chmod 0640 "$PREFIX/etc/armor.voice.engines"
