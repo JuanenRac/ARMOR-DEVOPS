@@ -4,6 +4,9 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- The test of the real systemd bench asks for the data folder to be `armor 751`, the mode the installer gives it so that the services with users of their own can pass through to their own folder inside it.
+- New tests of the update from one file: every way the list of a bundle can be wrong, the headers, the packages and the opening of the file, how a bundle is made and refused, how the apps are read from their APK and what the helper tells about them, so that the coverage is above its floor again.
+
 ## [0.8.0.4] - Speech programs for the voice gateway in eight languages and no timers in the workflows
 
 - The list of the apps of an update file reads the version of the app held on the machine only when there is a record of it, so the type check of the scripts passes again.
