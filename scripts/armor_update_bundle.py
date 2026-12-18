@@ -419,7 +419,7 @@ def app_rows_of(agent: Any, manifest: dict[str, Any]) -> list[dict[str, Any]]:
         code = held.get("version_code") if held else None
         known = held is not None and type(code) is int
         action = "update" if not known or item["version_code"] > code else "current" if item["version_code"] == code else "older"
-        rows.append({"app": item["app"], "installed": str(held.get("version", "")) if known else "", "version": item["version"], "version_code": item["version_code"], "action": action})
+        rows.append({"app": item["app"], "installed": str(held.get("version", "")) if held is not None and known else "", "version": item["version"], "version_code": item["version_code"], "action": action})
     return rows
 
 
