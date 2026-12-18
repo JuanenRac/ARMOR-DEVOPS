@@ -225,9 +225,9 @@ class SpeechToTextTests(unittest.TestCase):
         def set_log_level(level):
             calls.append(("log", level))
 
-        setattr(module, "Model", model)
-        setattr(module, "KaldiRecognizer", Recogniser)
-        setattr(module, "SetLogLevel", set_log_level)
+        module.__dict__["Model"] = model
+        module.__dict__["KaldiRecognizer"] = Recogniser
+        module.__dict__["SetLogLevel"] = set_log_level
         return mock.patch.dict(sys.modules, {"vosk": module})
 
     def run_main(self, data: bytes, language: str | None = "en"):
@@ -286,7 +286,7 @@ class SpeechToTextTests(unittest.TestCase):
 
     def test_something_that_is_not_a_wave_file_raises_instead_of_inventing_words(self):
         self.install_model("en")
-        with self.fake_vosk([], [], ""), self.assertRaises(Exception):
+        with self.fake_vosk([], [], ""), self.assertRaises((wave.Error, EOFError)):
             self.run_main(b"this is not audio")
 
     def test_non_ascii_words_leave_as_utf8(self):
@@ -325,7 +325,7 @@ class TextToSpeechTests(unittest.TestCase):
                 out.writeframes(array.array("h", range(frames)).tobytes())
 
         module = types.ModuleType(module_name)
-        setattr(module, "PiperVoice", Voice)
+        module.__dict__["PiperVoice"] = Voice
         other = "piper" if module_name == "piper_tts" else "piper_tts"
         return mock.patch.dict(sys.modules, {module_name: module, other: None})
 
