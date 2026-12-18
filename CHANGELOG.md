@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.8.0.5] - More reliable speech programs and installer, safer update uploads and many new tests
+
+- The installer of the speech programs and the settings it writes for the voice gateway are now consistent with each other, and the speech programs, the workflows and the scripts in folders are covered by new tests and checks.
+- An upload that is a folder is refused with a name instead of a crash, and the test of the systemd bench asks for the data folder mode the installer really gives.
+- The update from one file has many more tests.
+
 - **The installer of the speech programs answers an option without its value with the usage:** `install_voice_engines.sh --languages` or `--prefix` as the last word used to end without a message (or with an unbound-variable error); both now print the usage and exit with 2.
 - **The example lines of the speech programs in the settings of the voice gateway are the ones the installer writes:** `install_cm5.sh --with-voice` left commented examples that named `stt.sh` and `tts.sh`, which do not exist; they now show the Python of the installed environment with `stt.py` and `tts.py` and point to `install_voice_engines.sh`.
 - New tests of the speech programs of the voice gateway (`scripts/test_voice_engines.py`): what the installer says it would do for every list of languages and what it refuses, the table of models (a digest and a secure address for each, a model for hearing in every language and one for speaking in all but Japanese, packages pinned), speech to text with a stand-in for Vosk (stretches joined, empty ones dropped, stereo and 8-bit audio refused, missing model, accents) and text to speech with a stand-in for Piper (resampling to 16 kHz, blank text, missing voice, both package names, text that is not UTF-8).
