@@ -5,7 +5,6 @@
 from __future__ import annotations
 
 import contextlib
-import copy
 import hashlib
 import importlib.util
 import io
@@ -483,7 +482,7 @@ class BundleFilesTest(FormatBase):
     def test_what_the_screen_shows_is_the_switch_the_plan_that_waits_and_the_last_report(self) -> None:
         enabled = {"ARMOR_MAINT_BUNDLE": "1"}
         running = types.SimpleNamespace(kind="bundle", state="running", view=lambda: {"id": 1})
-        agent = self.agent(enabled, {"a": running, "b": types.SimpleNamespace(kind="other", state="running", view=lambda: {})})
+        agent = self.agent(enabled, {"a": running, "b": types.SimpleNamespace(kind="other", state="running", view=dict)})
         private = self.fmt._private(agent)
         self.assertEqual(oct(private.stat().st_mode & 0o777) if os.name == "posix" else "0o700", "0o700")
         plan = {"plan_id": "p" * 24, "name": "spring", "components": [], "apps": [], "downgrade": False, "installable": True, "created": 1, "expires": 2**40}
