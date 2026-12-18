@@ -362,6 +362,9 @@ def take_upload(upload: Path, destination: Path, limit: int, reserve: int) -> No
             os.close(directory)
         raise Rejected("bundle_bad_format", "the file cannot be opened") from None
     try:
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):         # a folder opens, but cannot be read as a file
+            os.close(descriptor)
+            raise Rejected("bundle_bad_format", "it is not a plain file")
         with os.fdopen(descriptor, "rb") as source:
             info = os.fstat(source.fileno())
             if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
