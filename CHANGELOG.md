@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- The generated README files (eight languages) are regenerated from the current sources, so the figures they state (test counts and the like) match the repository again.
+
 ## [0.8.0.5] - More reliable speech programs and installer, safer update uploads and many new tests
 
 - The installer of the speech programs and the settings it writes for the voice gateway are now consistent with each other, and the speech programs, the workflows and the scripts in folders are covered by new tests and checks.
