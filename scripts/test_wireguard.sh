@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ARMOR-DEVOPS - tests of scripts/armor_wireguard.sh: what it writes, what it refuses, and that a removed peer is gone. A stand-in for `wg` makes the keys, so it needs
 # no root, no WireGuard and no network, and changes nothing outside a temporary folder.
-# Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 WG="$HERE/armor_wireguard.sh"

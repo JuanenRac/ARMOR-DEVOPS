@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # ARMOR-DEVOPS - tests of scripts/package_component.py: what goes into the package of each program, its hash and the refusal of a title that talks about the process.
-# Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 from __future__ import annotations
 
 import contextlib

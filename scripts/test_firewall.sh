@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ARMOR-DEVOPS - tests of scripts/firewall_core.sh: the rules it prints, what it refuses, and (when nft is installed) that nft accepts them.
-# Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 # Nothing is loaded: only `print` and `check` are used, so it needs no root and changes nothing.
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

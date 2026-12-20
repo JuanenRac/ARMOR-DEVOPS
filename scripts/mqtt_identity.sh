@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ARMOR-DEVOPS - add or remove an MQTT identity on the A.R.M.O.R. test-bench broker.
-# Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 #
 #   sudo mqtt_identity.sh add node north-1     # a field node: writes its own telemetry/health, reads its own commands (and writes armor/solar/north-1/+/state and .../maintenance/result if it also reads solar equipment)
 #   sudo mqtt_identity.sh add solar-node solar-1  # a solar gateway node (ARMOR-NODE-SOLAR): writes armor/solar/solar-1/+/state and .../maintenance/result and nothing else (never the order topic: only the server writes it)

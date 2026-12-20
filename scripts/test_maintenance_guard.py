@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # ARMOR-DEVOPS - tests of who may change the sensitive settings of the maintenance helper: the user of the caller (SO_PEERCRED) and the one-time code (TOTP).
-# Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 # Pure functions and a temporary folder: no socket, no root, nothing real is touched, so it runs on any system.
 from __future__ import annotations
 

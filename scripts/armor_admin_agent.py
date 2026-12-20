@@ -3,7 +3,7 @@
 # A.R.M.O.R. - ARMOR-DEVOPS/scripts/armor_admin_agent.py
 # The one small program on the machine that is allowed to do the few privileged things Studio needs: start, stop and restart the A.R.M.O.R.
 # services, edit their configuration files, and add or remove the accounts of the A.R.M.O.R. MQTT broker.
-# Copyright (C) 2026 JuanenRac (Electro Hobby 3D)
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
 # GPL-3.0-or-later - see LICENSE
 # =============================================================================
 # Why it exists: the A.R.M.O.R. server runs as the unprivileged user `armor`, with NoNewPrivileges and a read-only system, on purpose - it has no sudo and

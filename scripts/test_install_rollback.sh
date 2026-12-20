@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ARMOR-DEVOPS - tests of the two safeguards of install_cm5.sh around the switch of `current`: the free-space check and the way back to the previous release.
-# Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 # Nothing is installed: the installer is loaded as a library (ARMOR_INSTALL_LIB_ONLY=1) and its functions run in a temporary folder.
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

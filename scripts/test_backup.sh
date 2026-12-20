@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ARMOR-DEVOPS - round-trip test of backup_data.sh and restore_data.sh in a
 # temporary directory: backup, wrong passphrase, dry run, restore over existing data.
-# Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 WORK="$(mktemp -d)"

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ARMOR-DEVOPS - test of mqtt_identity.sh in a temporary directory with stand-ins for the broker's tools: the identity of an electrical node, the two lines that make its
 # switch reachable (and only `electrical-switching ... on` writes them), and that removing the node takes the server's line with it.
-# Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 WORK="$(mktemp -d)"

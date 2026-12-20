@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ARMOR-DEVOPS - encrypted backup of the server data directory (camera vault,
 # evidence index, state, rules, event history, audit log).
-# Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 #
 # The archive is encrypted with AES-256 (PBKDF2) using a passphrase read from a
 # file, and is verified by decrypting it again before the script reports success.

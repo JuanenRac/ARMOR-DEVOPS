@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ARMOR-DEVOPS - validate the deployment variables in .env without printing a secret.
-# Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 # With --remote it also refuses what is not acceptable when the installation is reached from the Internet: an origin that is not https, an insecure cookie, a server that does not
 # trust the proxy in front of it, a disarm without the PIN, a broker published on every address or on a public one, and a short or common administrator password.
 set -euo pipefail

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # ARMOR-DEVOPS - the whole flow of bench_live.py against a stand-in server on the loopback address: the assertions it makes, what a wrong answer does to the count, how the server
 # process is started and stopped, and the command line. Nothing here starts the real server or the simulator (both are stand-ins).
-# Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 from __future__ import annotations
 
 import http.server

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # ARMOR-DEVOPS - tests of scripts/armor_maintenance_agent.py: the versions it reads, what it asks GitHub, how it installs, checks, refuses and rolls back, and the console.
-# Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 # Nothing real is touched: a temporary prefix, a stand-in GitHub on the loopback, a stand-in systemctl and a stand-in health address. Needs Linux, macOS or WSL.
 from __future__ import annotations
 

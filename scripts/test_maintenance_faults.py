@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # ARMOR-DEVOPS - more tests of scripts/armor_maintenance_agent.py: settings and codes that are written in a way nobody meant (digits of other alphabets, garbage, out-of-range numbers)
 # and the start-up checks of the program.
-# Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 # It reuses the stand-ins of test_maintenance_agent.py (a temporary prefix, a stand-in GitHub and systemctl); nothing real is touched. Needs Linux, macOS or WSL.
 from __future__ import annotations
 

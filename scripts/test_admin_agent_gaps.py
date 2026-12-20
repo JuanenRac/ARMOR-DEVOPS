@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # ARMOR-DEVOPS - more tests of scripts/armor_admin_agent.py: the functions called directly with the inputs that go wrong (files too large, a file that is not text, a lock that is switched
 # off or badly set, a code that is not six digits, a missing rule file, a certificate tool that fails or prints something odd) and the start-up checks of the program.
-# Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 # It reuses the stand-ins of test_admin_agent.py (a temporary prefix, a stand-in systemctl and identity script); nothing real is touched. Needs Linux, macOS or WSL.
 from __future__ import annotations
 

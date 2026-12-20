@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ARMOR-DEVOPS - the container bench: the real scripts of this repository run as root in a Debian container against a real Mosquitto broker and the real nftables parser,
 # with failures played on purpose (a wrong password, a removed identity, a closed port, a full disk).
-# Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 #
 # It is what the workflow "DevOps container bench" runs inside a debian:trixie image (the release of the CM5, but not its arm64 processor, its kernel or its network):
 #

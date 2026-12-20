@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # ARMOR-DEVOPS - tests of the update of a program through the engine of ARMOR-UPDATER, as the maintenance helper offers it: off by default, a preview that hands out a one-use plan,
 # an apply that wants the plan, the sensitive-call checks, the rate limit, the closed list of projects and the signature policy that is always forced.
-# Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 # Nothing real is touched: the engine is a stand-in script in a temporary folder that writes what it was given. Needs Linux, macOS or WSL (the stand-in is a shell script).
 from __future__ import annotations
 

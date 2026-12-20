@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # ARMOR-DEVOPS - the generator of the identity script's access lines (generate_node_roles.py): what it writes for each kind of identity, that the committed script is what the table
 # makes, and that the check refuses a script that drifted. Nothing is written to the repository: the rewrite runs on copies.
-# Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 from __future__ import annotations
 
 import json

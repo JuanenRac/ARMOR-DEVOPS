@@ -2,7 +2,7 @@
 # ARMOR-DEVOPS - keeps a name that points at the house (DuckDNS, Cloudflare or any address you can call) up to date when the Internet provider changes the public address.
 # The phone then reaches the house by a name that does not change. It only talks to the provider you choose and to one "what is my address" service, and only when the address
 # changed.
-# Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 #
 #   sudo armor_ddns.sh setup --provider duckdns    --domain NAME --token TOKEN
 #   sudo armor_ddns.sh setup --provider cloudflare --zone ZONE_ID --record-name casa.example.org --token API_TOKEN      # the token needs "DNS: Edit" on that zone only

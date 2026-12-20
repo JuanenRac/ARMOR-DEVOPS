@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # ARMOR-DEVOPS - moves the identities of the A.R.M.O.R. broker from the password and ACL files to the dynamic-security plugin of Mosquitto 2.
-# Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 """The broker of an installation reads ``etc/mosquitto/passwd`` and ``etc/mosquitto/acl``, which ``mqtt_identity.sh`` edits with awk and sed. The
 dynamic-security plugin that ships with Mosquitto 2 keeps the same information in one JSON file and manages it through the broker (``mosquitto_ctrl``),
 so an identity is added, changed or removed by a command that is either applied or refused, not by rewriting a text file.

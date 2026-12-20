@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ARMOR-DEVOPS - the host firewall of the core machine (the CM5 or a Jetson): who may reach A.R.M.O.R.'s own ports, and nobody else.
-# Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 #
 # It puts the design of docs/SECURITY_BASELINE.md into rules for the machine that runs the server, the broker and Studio:
 #   - the broker's ports (the plain one and the encrypted one of armor_mqtt_tls.sh) are reachable only from the FIELD network (the nodes) and from this machine: never from the clients' network, never from the Internet;

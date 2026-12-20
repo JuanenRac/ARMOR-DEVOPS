@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # ARMOR-DEVOPS - static checks of the whole service topology: every service of docker-compose.yml and of the TLS overlay, the files they mount, and the variables they read.
 # No Docker and no network: the compose files are read as text with a small reader, so the checks run anywhere in milliseconds.
-# Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 from __future__ import annotations
 
 import json

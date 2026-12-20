@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ARMOR-DEVOPS - build and start the real Compose topology from clean copies of the repositories,
 # test it (broker, server, Studio behind nginx, and the optional TLS profile) and tear it down.
-# Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 #
 # Needs Docker with the compose plugin and Internet access (it pulls and builds images). Run it on
 # Linux or inside WSL; nothing is written to the repositories, and everything it starts is removed.

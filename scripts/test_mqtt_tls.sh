@@ -2,7 +2,7 @@
 # ARMOR-DEVOPS - tests of scripts/armor_mqtt_tls.sh: the authority and the certificate it makes (checked with OpenSSL itself, including a real TLS handshake), what it writes to the broker's
 # configuration, that it is idempotent, that the key of the authority stays out of the broker's folder, and that remove puts files aside instead of deleting them. It needs OpenSSL, no
 # root, no broker and no network, and changes nothing outside a temporary folder.
-# Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TLS="$HERE/armor_mqtt_tls.sh"

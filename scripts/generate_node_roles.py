@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # ARMOR-DEVOPS - writes into mqtt_identity.sh the user name and the access lines of every kind of identity from scripts/node_roles.json (the copy of the table of ARMOR-COMMON).
-# `--check` fails when the script is not what the table makes. Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+# `--check` fails when the script is not what the table makes. Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 from __future__ import annotations
 
 import json

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # ARMOR-DEVOPS - the Ed25519 verifier of scripts/armor_maintenance_agent.py against the fixed cases of scripts/fixtures/ed25519_vectors.json.
-# Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 # The cases are data (the three vectors of RFC 8032 and changes of them that must be refused), so another verifier of the family can be tried against the same file.
 from __future__ import annotations
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ARMOR-DEVOPS - prints the SHA-256 fingerprint of the root certificate of the internal authority of the "lan-ca" profile (what the wall panel and the phone app pin).
-# Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 #   scripts/armor_ca_fingerprint.sh                  # reads the certificate from the running proxy_lan container
 #   scripts/armor_ca_fingerprint.sh /path/root.crt   # or from a copy of the file
 #   --spki   prints instead the base64 SHA-256 of the public key of the authority (what the phone app pins)

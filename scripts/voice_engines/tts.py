@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Text to speech for the voice gateway (Piper, on this machine): the words on the standard input, a WAVE file (16 kHz, 16-bit, mono) on the standard output.
 
-Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 
 With `--serve` the program stays running: it loads the voice once, says it is ready and then answers one request after another (see `serve`). Without it, one sentence and it ends.
 """
