@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+# GPL-3.0-or-later - see LICENSE
 # =============================================================================
 # A.R.M.O.R. - ARMOR-DEVOPS/scripts/package_component.py
 # Packs one program of the A.R.M.O.R. family the way the maintenance helper of the machine (armor_maintenance_agent.py) installs it, and, if asked, publishes it as the

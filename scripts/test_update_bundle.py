@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # ARMOR-DEVOPS - tests of the update from one signed file: how the file is made (scripts/update_bundle.py), what is refused, what the maintenance helper says it would
 # change, how it installs it and how everything goes back (scripts/armor_update_bundle.py).
-# Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 # Nothing real is touched: a temporary prefix, stand-ins for systemctl, systemd-run and the health address, and a throwaway key made with openssl. Needs Linux, macOS or WSL.
 from __future__ import annotations
 

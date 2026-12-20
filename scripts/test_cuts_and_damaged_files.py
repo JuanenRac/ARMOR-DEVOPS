@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # ARMOR-DEVOPS - scripts/test_cuts_and_damaged_files.py
-# Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 """Downloads and answers cut in the middle, a damaged history and configuration files in another encoding. Nothing real is touched."""
 from __future__ import annotations
 

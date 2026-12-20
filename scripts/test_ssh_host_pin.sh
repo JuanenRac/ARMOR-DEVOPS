@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ARMOR-DEVOPS - tests of scripts/ssh_host_pin.sh with stand-ins for ssh-keyscan and ssh-keygen: the key with the right fingerprint is pinned, another host (a different key) is refused, bad input is refused.
-# Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 # Nothing is connected to: the two programs are scripts in a temporary folder that come first in PATH.
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

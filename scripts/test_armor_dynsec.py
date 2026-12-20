@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # ARMOR-DEVOPS - tests of armor_dynsec.py: the converted file allows what the ACL file allows, and keeps the password hashes.
-# Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 from __future__ import annotations
 
 import base64

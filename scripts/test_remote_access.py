@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # ARMOR-DEVOPS - tests of the way in from outside the house, as the maintenance helper offers it (scripts/armor_maintenance_agent.py with scripts/armor_wireguard.sh and
 # scripts/armor_ddns.sh): the state, the VPN and its devices, the dynamic DNS name, and what is refused. Stand-ins for wg, curl and systemctl; a temporary prefix.
-# Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 from __future__ import annotations
 
 from typing import Any

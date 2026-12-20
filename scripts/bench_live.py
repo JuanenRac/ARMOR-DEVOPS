@@ -7,7 +7,7 @@ into it with ARMOR-SIMULATOR and checks what the server says over HTTP and over 
 The server is run from DIR/dist/server.mjs when the repository has been built (npm run build) and from the sources with tsx otherwise. No Docker, no broker and no camera are
 needed, and nothing leaves this machine: the port is a free one chosen by the operating system and the tokens are generated for the run. The process of the server is the only
 one this script stops. Exit 0 when every assertion holds.
-Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 """
 from __future__ import annotations
 

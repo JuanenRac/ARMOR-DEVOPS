@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # ARMOR-DEVOPS - tests of the speech programs of the voice gateway: what the installer says it would do and what it refuses, the table of models it checks, and the two small
 # programs (speech to text, text to speech) with stand-ins for Vosk and Piper. Nothing is downloaded, installed or played; the real engines are not needed.
-# Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 from __future__ import annotations
 
 import array

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ARMOR-DEVOPS - tests of scripts/armor_fail2ban.sh: what it writes, what it refuses, and that the filter matches the refused sign-ins of the audit log (and only those). The
 # filter is run with Python's regular expressions (<HOST> replaced by an address pattern), so it needs no fail2ban and no root.
-# Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 F2B="$HERE/armor_fail2ban.sh"

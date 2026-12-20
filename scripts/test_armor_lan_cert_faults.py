@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # ARMOR-DEVOPS - more tests of armor_lan_cert.py that need no openssl: the settings file read strictly, the addresses and names the authority will certify and the ones it refuses,
 # what each command says when there is no authority yet, an export that refuses a private key, a removal that puts the folder aside instead of deleting it, and openssl failing.
-# Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 from __future__ import annotations
 
 import contextlib

@@ -3,7 +3,7 @@
 # A.R.M.O.R. - ARMOR-DEVOPS/scripts/generate_secrets.sh
 # Creates .env (random secrets) and secrets/mqtt.password + secrets/mqtt.acl for
 # docker compose. Refuses to overwrite anything that exists. Prints no secret.
-# Copyright (C) 2026 JuanenRac (Electro Hobby 3D)
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
 # GPL-3.0-or-later - see LICENSE
 # =============================================================================
 set -euo pipefail

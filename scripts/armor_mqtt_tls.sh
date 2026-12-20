@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ARMOR-DEVOPS - an OPTIONAL encrypted door (MQTT over TLS, port 8883) into the broker, with a certificate from this installation's OWN certificate authority.
-# Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 #
 # Off unless you run `setup`: the plain listener (18883) is never touched, so the nodes that talk plain MQTT keep working. With `setup` the broker also listens on 8883 with TLS; a node
 # (or the server) that is told to use mqtts:// and the certificate of the authority checks that the broker is the one of this installation. No Internet authority is involved.

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # ARMOR-DEVOPS - tests of what the update from one signed file refuses: the checks of the file and of its list (scripts/armor_update_bundle.py), how the file is made
 # (scripts/update_bundle.py) and how the apps are read from their APK (scripts/apk_info.py). No key, no openssl and no machine: the signature is a stand-in.
-# Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 from __future__ import annotations
 
 import contextlib

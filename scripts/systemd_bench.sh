@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ARMOR-DEVOPS - the installer and its units on a real systemd, in a Debian container (evidence: simulator - the release of the CM5, not its arm64 processor, kernel or network).
-# Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 #
 # Runs INSIDE a container whose first process is systemd (see the job systemd-install of .github/workflows/container-bench.yml), as root, with the repository mounted at /repo,
 # the built server at /server and ARMOR-STUDIO at /studio (its tools/serve.mjs). It unpacks a release the way the CM5 does, runs scripts/install_cm5.sh --apply with the broker,

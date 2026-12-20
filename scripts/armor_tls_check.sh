@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ARMOR-DEVOPS - check the HTTPS of the installation the way a phone will meet it, and print the text that pairs a phone with it.
-# Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 #
 #   scripts/armor_tls_check.sh HOST [PORT] [ROOT_CERTIFICATE]
 #

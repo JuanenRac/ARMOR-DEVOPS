@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ARMOR-DEVOPS - tests of check-required-env.sh (the deployment settings are complete and not weak), of what generate_secrets.sh refuses to overwrite, and of the edges of
 # backup_data.sh / restore_data.sh that test_backup.sh does not reach (short passphrase, media, unsafe archives, a dry run that changes nothing).
-# Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 # Everything runs on copies of the scripts inside a temporary folder; Docker is never used (generate_secrets.sh is only run where it stops before it).
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

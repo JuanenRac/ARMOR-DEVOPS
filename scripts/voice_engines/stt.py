@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Speech to text for the voice gateway (Vosk, on this machine): a WAVE file on the standard input, the words on the standard output.
 
-Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 
 With `ARMOR_VOICE_ENGINE_GRAMMAR` (a JSON list of phrases, which the gateway writes when its closed grammar is switched on) the recogniser can only write one of them.
 

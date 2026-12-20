@@ -3,7 +3,7 @@
 # A.R.M.O.R. - ARMOR-DEVOPS/scripts/deploy_cm5.sh
 # Builds ARMOR-SERVER and ARMOR-STUDIO on this computer, sends one release
 # archive to the CM5 test bench and runs install_cm5.sh there.
-# Copyright (C) 2026 JuanenRac (Electro Hobby 3D)
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
 # GPL-3.0-or-later - see LICENSE
 # =============================================================================
 # Usage: deploy_cm5.sh --host 192.168.0.180 --user <user> --key ~/.ssh/id_key [--port N] [--public-host H] [--apply] [--with-mqtt] [--with-admin] [--with-voice] [--with-ai] [--with-backup] [--with-maintenance] [--with-network] [--shared-user] [--network-node-id NAME] [--server-port N] [--studio-port N] [--mqtt-port N] [--bind ADDRESS]

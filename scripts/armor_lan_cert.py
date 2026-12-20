@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+# GPL-3.0-or-later - see LICENSE
 """ARMOR-DEVOPS - the installation's own certificate authority for the LAN, and a second certificate for the address of the machine on the local network.
 
 Optional and OFF until the settings file says `"enabled": true` (or `setup --enable` writes it). The proxy of the `tls` profile keeps working as it is; this is the way to an

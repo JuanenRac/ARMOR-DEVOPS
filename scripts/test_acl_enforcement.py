@@ -4,7 +4,7 @@
 # A client with a solar or field-node identity can publish its readings and its maintenance answers and cannot publish the order topic of the batteries; only the server can, and only
 # after `battery-write ... on`. The access list is the one mqtt_identity.sh really writes (run with stand-ins for the broker's tools) and the broker is simulated with the rules of
 # Mosquitto's access list: a topic is allowed when ANY line of the user's block of that kind matches it, `+` stands for one level and `#` for the rest.
-# Copyright (C) 2026 JuanenRac (Electro Hobby 3D)
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
 # GPL-3.0-or-later - see LICENSE
 # =============================================================================
 from __future__ import annotations

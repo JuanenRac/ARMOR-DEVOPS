@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ARMOR-DEVOPS - restore an encrypted data backup made by backup_data.sh.
-# Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 #
 # Without --apply it only lists what the archive holds. With --apply it restores
 # into --data-dir; an existing, non-empty data directory is never overwritten or

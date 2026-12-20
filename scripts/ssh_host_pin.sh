@@ -5,7 +5,7 @@
 # compares the SHA-256 fingerprint of each with the one the administrator gave, and writes ONLY
 # the key that matches to a known_hosts file, so the connection that follows can run with
 # StrictHostKeyChecking=yes and cannot talk to another machine.
-# Copyright (C) 2026 JuanenRac (Electro Hobby 3D)
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
 # GPL-3.0-or-later - see LICENSE
 # =============================================================================
 # Usage: ssh_host_pin.sh HOST PORT SHA256:FINGERPRINT KNOWN_HOSTS_FILE

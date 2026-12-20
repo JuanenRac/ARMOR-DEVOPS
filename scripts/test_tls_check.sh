@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ARMOR-DEVOPS - test of armor_tls_check.sh against a throwaway authority and a TLS server of openssl on the loopback: a good chain passes and prints the pin of the authority, a server signed by
 # another authority, a wrong name and a closed port fail, and the pin printed is the one the maintenance agent computes for the same file.
-# Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 WORK="$(mktemp -d)"; PIDS=()

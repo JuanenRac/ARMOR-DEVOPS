@@ -3,7 +3,7 @@
 # A.R.M.O.R. - ARMOR-DEVOPS/scripts/armor_maintenance_agent.py
 # The maintenance helper of the machine: it keeps the A.R.M.O.R. programs and the operating system up to date from GitHub, and gives an administrator a root console
 # for the day something is wrong and there is no other way in.
-# Copyright (C) 2026 JuanenRac (Electro Hobby 3D)
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
 # GPL-3.0-or-later - see LICENSE
 # =============================================================================
 # Why it is apart from armor_admin_agent.py: that one has a closed list of what it can touch, no network and a read-only system, on purpose. Updating needs the

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ARMOR-DEVOPS - the service bench: the real server runs as an unprivileged user of a Debian container behind the real access list of the broker, and the updater's own tests run there too.
-# Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 #
 # It is what the job "service-bench" of the workflow "DevOps container bench" runs inside a node:22-trixie image (Debian trixie is the release of the CM5; its arm64 processor, its
 # kernel, systemd and its network are not there). /repo is this repository, /server a BUILT checkout of ARMOR-SERVER (dist/ and node_modules/), /updater a checkout of ARMOR-UPDATER:

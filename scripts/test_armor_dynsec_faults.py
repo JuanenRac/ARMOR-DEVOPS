@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # ARMOR-DEVOPS - more tests of armor_dynsec.py: every way a password file or an ACL file can be wrong is refused with a sentence that names the line, the two ways of deciding
 # agree on the wildcards, a converted file that was changed afterwards is caught, and the command line reports a failure instead of raising.
-# Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 from __future__ import annotations
 
 import base64

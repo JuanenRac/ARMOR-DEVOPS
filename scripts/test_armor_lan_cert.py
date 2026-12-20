@@ -1,6 +1,6 @@
 """Tests of armor_lan_cert.py: the authority and the certificate are made in a throwaway folder with the openssl of the machine; no key is ever printed; the switch is off until it is turned on.
 
-Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 """
 from __future__ import annotations
 

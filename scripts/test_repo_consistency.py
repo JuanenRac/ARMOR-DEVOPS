@@ -2,7 +2,7 @@
 # ARMOR-DEVOPS - the files of this repository agree with each other: the scripts are well formed and executable, the data files parse, the eight READMEs list the same things, the
 # documents exist in the eight languages, and the lists of components and ports match the registry of the family and the table of ports.
 # No network and no Docker; the registry of the family is read from the sibling repository when it is there.
-# Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 from __future__ import annotations
 
 import ast

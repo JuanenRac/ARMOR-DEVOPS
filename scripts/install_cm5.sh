@@ -3,7 +3,7 @@
 # A.R.M.O.R. - ARMOR-DEVOPS/scripts/install_cm5.sh
 # Installs A.R.M.O.R. on a Raspberry Pi CM5 test bench as a fully separate
 # project, next to (and without touching) any other software on the machine.
-# Copyright (C) 2026 JuanenRac (Electro Hobby 3D)
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
 # GPL-3.0-or-later - see LICENSE
 # =============================================================================
 # What it does, and only this:

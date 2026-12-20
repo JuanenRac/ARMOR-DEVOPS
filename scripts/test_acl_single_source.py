@@ -3,7 +3,7 @@
 # A.R.M.O.R. - ARMOR-DEVOPS/scripts/test_acl_single_source.py
 # The rules of the server in the broker's access list have ONE source, scripts/armor_server.acl. This test checks that every place that carries them agrees with it and that it
 # agrees with what ARMOR-SERVER really publishes and listens to (when the repository of the server is next to this one).
-# Copyright (C) 2026 JuanenRac (Electro Hobby 3D)
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
 # GPL-3.0-or-later - see LICENSE
 # =============================================================================
 from __future__ import annotations

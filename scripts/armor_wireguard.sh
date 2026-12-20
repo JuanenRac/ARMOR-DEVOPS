@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ARMOR-DEVOPS - a WireGuard VPN into the house for the core machine (the CM5 or a Jetson): the phone and the laptop reach A.R.M.O.R. as if they were at home, without
 # publishing the server, Studio or any node to the Internet. Only one UDP port is opened on the router.
-# Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 #
 #   armor_wireguard.sh plan   --endpoint HOST[:PORT] [--subnet 10.66.0.0/24] [--port 51820] [--lan 192.168.0.0/24] [--route-lan IFACE]   # what would be written; changes nothing
 #   sudo armor_wireguard.sh setup --endpoint ... (same options)        # keys, /etc/wireguard/armor-wg0.conf, the boot unit, and the VPN network told to the server

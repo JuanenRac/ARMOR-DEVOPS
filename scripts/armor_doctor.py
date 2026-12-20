@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # ARMOR-DEVOPS - "armor doctor": checks that an installation hangs together, read only, without printing a secret.
-# Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 """What it checks, in an installation made by install_cm5.sh (default prefix /opt/armor):
 
 * every ``etc/armor*.env`` file: not readable by everybody, and every token in it long enough;

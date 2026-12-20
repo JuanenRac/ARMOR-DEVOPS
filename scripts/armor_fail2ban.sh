@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ARMOR-DEVOPS - bans, with fail2ban, the addresses that keep failing to sign in to Studio (wrong password or wrong second-factor code). The server writes every refused sign-in to
 # its audit log (data directory, audit.log) with the address it came from; the filter below reads only those lines.
-# Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 #
 #   armor_fail2ban.sh plan   [--data-dir DIR] [options]     # prints the filter and the jail that would be written; changes nothing
 #   sudo armor_fail2ban.sh setup [--data-dir DIR] [options] # writes them, checks them with fail2ban-regex and reloads fail2ban

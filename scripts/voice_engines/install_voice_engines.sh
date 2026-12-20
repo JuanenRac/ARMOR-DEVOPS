@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # install_voice_engines.sh - the speech programs of the voice gateway: Vosk (speech to text) and Piper (text to speech), everything on this machine.
-# Copyright (C) 2026 JuanenRac (Electro Hobby 3D)
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
 # GPL-3.0-or-later - see LICENSE
 #
 #   sudo ./install_voice_engines.sh            only says what it would do
