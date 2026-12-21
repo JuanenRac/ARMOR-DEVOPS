@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- Dependabot proposes dependency updates once a week, grouped.
+
 ### Changed
 
 - The name and e-mail of the author are now in the file headers and at the start of the README.
