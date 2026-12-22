@@ -87,7 +87,7 @@ def signature_of(signer: list[str], message: str) -> str:
 
 def copy_given(given: Path, stage: Path, signer: list[str]) -> tuple[Path, str, str, str]:
     """A package that already exists: its name says what it is, its .sha256 must be its hash, and it is signed here (a signature it brought is not trusted blindly)."""
-    match = re.fullmatch(r"armor-([a-z]+)-(\d+\.\d+\.\d+(?:\.\d+)?)\.tgz", given.name)
+    match = re.fullmatch(r"armor-([a-z]+)-([0-9]+\.[0-9]+\.[0-9]+(?:\.[0-9]+)?)\.tgz", given.name)
     if not match or match.group(1) not in packager.LAYOUT:
         raise SystemExit(f"{given.name} is not a package named armor-<component>-<version>.tgz")
     component, version = match.groups()
