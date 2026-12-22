@@ -8,6 +8,8 @@ All notable changes to this project are documented here.
 
 ### Changed
 
+- New tests of limits and faults (`scripts/test_limits_and_faults.py`): giving the files the services read to a group (no group asks nothing of the system; an unknown or refused group is one clear error that does not repeat the text of the system) and the reader of the events socket of the bench (a close frame, text that is not JSON or not an object, a message in two pieces, a closed or broken connection, silence up to the deadline and no longer).
+
 - The name and e-mail of the author are now in the file headers and at the start of the README.
 
 - **The speech programs can stay running, and the hearing one follows a closed grammar:** `stt.py --serve` and `tts.py --serve` load their model once, say they are ready and then answer one request after another over their standard input and output (four bytes of length and the data in; a status byte, the length and the result out). The voice gateway uses that form only when its resident engines are switched on; without the option each program does one turn and ends, as before. `stt.py` now gives Vosk the list of `ARMOR_VOICE_ENGINE_GRAMMAR` when the gateway sets it (its closed grammar, off by default) and drops the `[unk]` it writes for other words; a value that is not a list of phrases is refused, never replaced by free recognition. Tested with stand-ins for Vosk and Piper; not tried with the real models or on the CM5. An installation gets the new programs by running `install_voice_engines.sh --apply` again.
