@@ -8,6 +8,8 @@ All notable changes to this project are documented here.
 
 ### Changed
 
+- New tests of the limits of a version and of the names of the packages and apps of an update file (`scripts/test_ascii_versions.py`): three or four numbers of up to six digits, the six programs and the two apps, and a name that is not exactly one of them.
+
 - New tests of limits and faults (`scripts/test_limits_and_faults.py`): giving the files the services read to a group (no group asks nothing of the system; an unknown or refused group is one clear error that does not repeat the text of the system) and the reader of the events socket of the bench (a close frame, text that is not JSON or not an object, a message in two pieces, a closed or broken connection, silence up to the deadline and no longer).
 
 - The name and e-mail of the author are now in the file headers and at the start of the README.
