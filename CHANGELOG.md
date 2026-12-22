@@ -6,6 +6,10 @@ All notable changes to this project are documented here.
 
 - Dependabot proposes dependency updates once a week, grouped.
 
+### Fixed
+
+- **A version, or the name of a package or an app, written with the digits of other scripts was taken as numbers:** the version of an update file, the names of its packages and apps, the name of a package to sign or to pack from a build and the version of a repository now take only the digits 0 to 9, and the helper of the machine reads only those as the parts of a version.
+
 ### Changed
 
 - New tests of the limits of a version and of the names of the packages and apps of an update file (`scripts/test_ascii_versions.py`): three or four numbers of up to six digits, the six programs and the two apps, and a name that is not exactly one of them.

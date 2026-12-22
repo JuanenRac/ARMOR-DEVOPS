@@ -122,7 +122,7 @@ def sign_package(package: Path, component: str, version: str, digest: str, signe
 def version_of(repo: Path) -> str:
     manifest = json.loads((repo / "armor.project.json").read_text(encoding="utf-8"))
     version = str(manifest["version"])
-    if not re.fullmatch(r"\d+\.\d+\.\d+(\.\d+)?", version):
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?", version):
         raise SystemExit(f"{repo.name}: the version {version!r} is not one of the family's")
     return version
 
@@ -277,7 +277,7 @@ def from_actions(folder: Path, out: Path) -> tuple[Path, str, str, str]:
     if len(packages) != 1:
         raise SystemExit(f"{folder} must hold exactly one armor-<component>-<version>.tgz (the artifact of package-build.yml), found {len(packages)}")
     source = packages[0]
-    match = re.fullmatch(r"armor-([a-z]+)-(\d+\.\d+\.\d+(?:\.\d+)?)\.tgz", source.name)
+    match = re.fullmatch(r"armor-([a-z]+)-([0-9]+\.[0-9]+\.[0-9]+(?:\.[0-9]+)?)\.tgz", source.name)
     if not match or match.group(1) not in LAYOUT:
         raise SystemExit(f"{source.name} is not a package named armor-<component>-<version>.tgz")
     component, version = match.groups()
@@ -301,7 +301,7 @@ def from_actions(folder: Path, out: Path) -> tuple[Path, str, str, str]:
 
 
 def sign_existing(file: Path, signer: list[str] | None, upload: bool) -> int:
-    match = re.fullmatch(r"armor-([a-z]+)-(\d+\.\d+\.\d+(?:\.\d+)?)\.tgz", file.name)
+    match = re.fullmatch(r"armor-([a-z]+)-([0-9]+\.[0-9]+\.[0-9]+(?:\.[0-9]+)?)\.tgz", file.name)
     if not match or match.group(1) not in LAYOUT:
         raise SystemExit(f"{file.name} is not a package named armor-<component>-<version>.tgz")
     component, version = match.groups()

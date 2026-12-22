@@ -102,12 +102,12 @@ class Refused(Exception):
 
 def version_key(version: str) -> tuple[int, ...]:
     """A version as numbers, four of them (a three-part version is the same with a zero at the end): 0.8.0 is 0.8.0.0."""
-    numbers = [int(part) for part in re.findall(r"\d+", version)[:4]]
+    numbers = [int(part) for part in re.findall(r"[0-9]+", version)[:4]]
     return tuple(numbers + [0] * (4 - len(numbers)))
 
 
 def clean_version(text: str) -> str:
-    match = re.search(r"\d+\.\d+\.\d+(?:\.\d+)?", text)
+    match = re.search(r"[0-9]+\.[0-9]+\.[0-9]+(?:\.[0-9]+)?", text)
     return match.group(0) if match else ""
 
 
