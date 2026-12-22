@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.8.0.6] - Persistent speech programs, safer update files, shared workflow up to date and many new tests
+
 - Dependabot proposes dependency updates once a week, grouped.
 
 ### Fixed
