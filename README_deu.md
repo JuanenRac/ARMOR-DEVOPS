@@ -34,7 +34,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**Ehrlichkeitsprüfung - was heute läuft:** Der Installer des CM5-Testaufbaus wurde auf einem echten CM5 ausgeführt, der andere Software beherbergt und gesund blieb, und der Aufbau läuft im täglichen Einsatz mit dem Server, Studio, dem Netzwerkknoten, den Beobachtungs- und Sprachdiensten, dem Broker und den zwei Helfern unten; Updates seiner Komponenten von GitHub (über Studio) wurden darauf durchgeführt. Die Docker-Compose-Topologie und ihr optionales TLS-Profil wurden mit Docker Engine in WSL wirklich gebaut und ausgeführt (`scripts/test_compose.sh`), aber **nicht auf dem Jetson**. Die Sicherungs- und Wiederherstellungsskripte haben einen bestandenen Hin-und-zurück-Test, und die beiden Helfer haben eigene Tests. **Nicht** bewiesen: eine saubere Installation auf einer Maschine, die das Projekt noch nie gesehen hat, und die ganze Docker-Topologie auf ihrem Ziel.
+**Ehrlichkeitsprüfung - was heute läuft:** Der Installer des CM5-Testaufbaus wurde auf einem echten CM5 ausgeführt, der andere Software beherbergt und gesund blieb, und der Aufbau läuft mit dem Server, Studio, dem Netzwerkknoten, den Beobachtungs- und Sprachdiensten, dem Broker und den zwei Helfern unten; Updates seiner Komponenten von GitHub (über Studio) wurden darauf durchgeführt. Die Docker-Compose-Topologie und ihr optionales TLS-Profil wurden mit Docker Engine in WSL wirklich gebaut und ausgeführt (`scripts/test_compose.sh`), aber **nicht auf dem Jetson**. Die Sicherungs- und Wiederherstellungsskripte haben einen bestandenen Hin-und-zurück-Test, und die beiden Helfer haben eigene Tests. **Nicht** bewiesen: eine saubere Installation auf einer Maschine, die das Projekt noch nie gesehen hat, und die ganze Docker-Topologie auf ihrem Ziel.
 
 ---
 
@@ -49,7 +49,7 @@ GPL-3.0-or-later - see LICENSE
 | Tests | 798 Tests: ein Testskript je Teil (`scripts/test_*.sh` und `test_*.py`); die Compose-Topologie wird mit Docker in WSL gebaut und ausgeführt |
 | Vertrag | Ports des Prüfstands: Server 18080, Studio 18081, MQTT 18883 (nie 1883), Sprache 18090 |
 | Läuft auf | Ein CM5 oder jede Debian-basierte Maschine per SSH; Docker Engine mit Compose für die Container-Topologie |
-| Auf echter Hardware | Betreibt den CM5-Testaufbau im täglichen Einsatz, auf einem echten CM5, der andere Software beherbergt; noch nicht auf dem Jetson |
+| Auf echter Hardware | Betreibt den CM5-Prüfstand auf einer echten CM5 mit weiterer Software; noch nicht auf dem Jetson |
 | Lizenz | GPL-3.0-or-later |
 
 **Springe zu:** [Überblick](#-überblick) · [Architektur](#-architektur) · [Sicherheit](#-sicherheit-und-schutz) · [Schnittstellen](#-schnittstellen) · [Konfiguration](#-konfiguration) · [Schnellstart](#-schnellstart) · [Tests](#-tests) · [Probleme](#-fehlerbehebung) · [Struktur](#-struktur-des-repositorys) · [Verwandte](#-verwandte-projekte)
@@ -64,8 +64,8 @@ Jede Zeile ist ein Teil dieses Repositorys, und die Ampel sagt, wie weit er heut
 |---|---|---|
 | Software | 🟡 | Der Installer des CM5-Prüfstands lief auf einem echten CM5, auf dem andere Software läuft und gesund blieb; eine saubere Installation auf einem Rechner, der das Projekt nie gesehen hat, ist nicht belegt. |
 | Tests | 🟡 | Die Skripte für Sicherung und Wiederherstellung haben einen bestandenen Hin-und-zurück-Test, die beiden Helfer haben eigene Tests, und die Docker-Topologie mit ihrem optionalen TLS-Profil wurde mit Docker Engine in WSL gebaut und ausgeführt; die gesamte Topologie lief nicht auf ihrem Ziel. |
-| Hardware | 🟠 | Er betreibt den CM5-Prüfstand im täglichen Einsatz; auf dem Jetson lief nichts. |
-| Aktualisierungen | 🟠 | Aktualisierungen der Komponenten von GitHub über Studio wurden auf dem CM5-Prüfstand durchgeführt. |
+| Hardware | 🟡 | Er betreibt den CM5-Prüfstand; auf dem Jetson lief noch nichts. |
+| Aktualisierungen | 🟡 | Aktualisierungen der Komponenten von GitHub über Studio wurden auf dem CM5-Prüfstand durchgeführt. |
 | Dokumentation | 🟢 | Acht Sprachen und das Änderungsprotokoll sind aktuell. |
 
 ## 🎯 Überblick
@@ -264,7 +264,7 @@ README und Texte gibt es auf Englisch, Spanisch, Französisch, Italienisch, Deut
 * **[ARMOR-NODE-ELECTRICAL](https://github.com/JuanenRac/ARMOR-NODE-ELECTRICAL)** - Elektroknoten: Zähler, die Nachricht der Netzmesswerte und die Regeln fürs Schalten
 * **[ARMOR-NODE-ALARM](https://github.com/JuanenRac/ARMOR-NODE-ALARM)** - Alarmknoten und Alarmzentrale: Zonen, Scharfschalten, Verzögerungen, Sirene und PIN, mit dem Server oder ohne ihn
 * **[ARMOR-NODE-HMI](https://github.com/JuanenRac/ARMOR-NODE-HMI)** - Touch-Panel: der Systemzustand auf einem Wandbildschirm, Scharf- und Quittieren sowie das Zuhause des Sprachassistenten
-* **[ARMOR-NODE-SOLAR-HMI](https://github.com/JuanenRac/ARMOR-NODE-SOLAR-HMI)** - Solar-Touchscreen: Batterien und Wechselrichter, wie ARMOR-SERVER sie kennt (läuft auf ihrer echten Platine; das Update über das Netz wurde dort nicht erprobt)
+* **[ARMOR-NODE-SOLAR-HMI](https://github.com/JuanenRac/ARMOR-NODE-SOLAR-HMI)** - Solar-Touchscreen: Batterien und Wechselrichter, wie ARMOR-SERVER sie kennt (läuft auf ihrer echten Platine)
 * **[ARMOR-NETWORK](https://github.com/JuanenRac/ARMOR-NETWORK)** - Das lokale Netzwerk: seine Geräte, das Internet und was sich ändert
 * **[ARMOR-SERVER](https://github.com/JuanenRac/ARMOR-SERVER)** - Zentraler Koordinator: Telemetrie, Alarme, Geräte, Solarmesswerte und Kameras
 * **[ARMOR-STUDIO](https://github.com/JuanenRac/ARMOR-STUDIO)** - Web-Konsole: Kameras, Radar, Alarme, Solarenergie und 2D/3D-Standortdesigner

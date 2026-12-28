@@ -34,7 +34,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**Honesty check - what runs today:** The CM5 bench installer has been run on a real CM5 that hosts other software, which stayed healthy, and the bench runs in daily use with the server, Studio, the network node, the observation and voice services, the broker and the two helpers below; updates of its components from GitHub (through Studio) have been done on it. The Docker Compose topology and its optional TLS profile have been built and run for real with Docker Engine in WSL (`scripts/test_compose.sh`), but **not on the Jetson**. The backup and restore scripts have a passing round-trip test, and the two helpers have their own tests. What is **not** proven: a clean install on a machine that has never seen the project, and the whole Docker topology on its target.
+**Honesty check - what runs today:** The CM5 bench installer has been run on a real CM5 that hosts other software, which stayed healthy, and the bench runs with the server, Studio, the network node, the observation and voice services, the broker and the two helpers below; updates of its components from GitHub (through Studio) have been done on it. The Docker Compose topology and its optional TLS profile have been built and run for real with Docker Engine in WSL (`scripts/test_compose.sh`), but **not on the Jetson**. The backup and restore scripts have a passing round-trip test, and the two helpers have their own tests. What is **not** proven: a clean install on a machine that has never seen the project, and the whole Docker topology on its target.
 
 ---
 
@@ -49,7 +49,7 @@ GPL-3.0-or-later - see LICENSE
 | Tests | 798 tests: a test script for each part (`scripts/test_*.sh` and `test_*.py`); the Compose topology is built and run with Docker in WSL |
 | Contract | Ports of the bench: server 18080, Studio 18081, MQTT 18883 (never 1883), voice 18090 |
 | Runs on | A CM5 or any Debian-based machine reachable by SSH; Docker Engine with Compose for the container topology |
-| On real hardware | Runs the CM5 test bench in daily use, on a real CM5 that hosts other software; not yet on the Jetson |
+| On real hardware | Runs the CM5 test bench, on a real CM5 that hosts other software; not yet on the Jetson |
 | License | GPL-3.0-or-later |
 
 **Jump to:** [Overview](#-overview) · [Architecture](#-architecture) · [Security](#-security--safety) · [Interfaces](#-interfaces) · [Configuration](#-configuration) · [Quick start](#-quick-start) · [Testing](#-testing) · [Troubleshooting](#-troubleshooting) · [Structure](#-repository-structure) · [Related](#-related-projects)
@@ -64,8 +64,8 @@ Each line is one part of this repository and the light says how far it is today.
 |---|---|---|
 | Software | 🟡 | The CM5 bench installer has run on a real CM5 that hosts other software, which stayed healthy; a clean install on a machine that has never seen the project is not proven. |
 | Tests | 🟡 | The backup and restore scripts have a passing round-trip test, the two helpers have their own tests, and the Docker topology with its optional TLS profile was built and run with Docker Engine in WSL; the whole topology has not run on its target. |
-| Hardware | 🟠 | It runs the CM5 test bench in daily use; nothing has run on the Jetson. |
-| Updates | 🟠 | Updates of the components from GitHub, through Studio, have been done on the CM5 test bench. |
+| Hardware | 🟡 | It runs the CM5 test bench; nothing has run on the Jetson. |
+| Updates | 🟡 | Updates of the components from GitHub, through Studio, have been done on the CM5 test bench. |
 | Documentation | 🟢 | Eight languages and the changelog are up to date. |
 
 ## 🎯 Overview
@@ -264,7 +264,7 @@ README and texts exist in English, Spanish, French, Italian, German, Chinese, Ja
 * **[ARMOR-NODE-ELECTRICAL](https://github.com/JuanenRac/ARMOR-NODE-ELECTRICAL)** - Electrical node: meters, the message of the network's readings and the rules for switching
 * **[ARMOR-NODE-ALARM](https://github.com/JuanenRac/ARMOR-NODE-ALARM)** - Alarm node and panel: zones, arming, delays, siren and PIN, with the server or without it
 * **[ARMOR-NODE-HMI](https://github.com/JuanenRac/ARMOR-NODE-HMI)** - Touch panel: the state of the system on a wall screen, arming and acknowledging, and the home of the voice assistant
-* **[ARMOR-NODE-SOLAR-HMI](https://github.com/JuanenRac/ARMOR-NODE-SOLAR-HMI)** - Solar touch screen: the batteries and the inverters as ARMOR-SERVER knows them (runs on its real board; updates over the network not tried there)
+* **[ARMOR-NODE-SOLAR-HMI](https://github.com/JuanenRac/ARMOR-NODE-SOLAR-HMI)** - Solar touch screen: the batteries and the inverters as ARMOR-SERVER knows them (runs on its real board)
 * **[ARMOR-NETWORK](https://github.com/JuanenRac/ARMOR-NETWORK)** - The local network: its devices, the internet and what changes
 * **[ARMOR-SERVER](https://github.com/JuanenRac/ARMOR-SERVER)** - Central coordinator: telemetry, alarms, devices, solar readings and cameras
 * **[ARMOR-STUDIO](https://github.com/JuanenRac/ARMOR-STUDIO)** - Web console: cameras, radar, alarms, solar energy and the 2D/3D site designer
