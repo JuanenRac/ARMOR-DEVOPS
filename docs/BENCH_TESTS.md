@@ -1,6 +1,6 @@
 # Bench tests
 
-The software of these checks is done and tested on a computer; what is left needs a real board, a real phone or the CM5. Nothing here has been run on hardware yet.
+The software of these checks is done and tested on a computer; what is left needs a real board, a real phone or the CM5. Tried on the bench: the broker with TLS and the upgrade rollback (with the host firewall and the LAN certificate, which are not in the table). The other checks have not been run.
 
 | Check | Connect | Run | Expected |
 |---|---|---|---|

@@ -34,7 +34,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**Comprobación de honestidad - qué funciona hoy:** El instalador del banco de la CM5 se ha ejecutado en una CM5 real que aloja otro software, que siguió sano, y el banco corre en uso diario con el servidor, Studio, el nodo de red, los servicios de observación y de voz, el broker y los dos ayudantes de abajo; en él se han hecho actualizaciones de sus componentes desde GitHub (a través de Studio). La topología Docker Compose y su perfil TLS opcional se han construido y ejecutado de verdad con Docker Engine en WSL (`scripts/test_compose.sh`), pero **no en la Jetson**. Los scripts de copia de seguridad y restauración tienen una prueba de ida y vuelta que pasa, y los dos ayudantes tienen sus propios tests. Lo que **no** está probado: una instalación limpia en una máquina que nunca ha visto el proyecto y toda la topología Docker en su destino.
+**Comprobación de honestidad - qué funciona hoy:** En ese banco se han probado el broker con TLS, la vuelta atrás de una actualización, el cortafuegos del equipo y el certificado LAN. El instalador del banco de la CM5 se ha ejecutado en una CM5 real que aloja otro software, que siguió sano, y el banco corre con el servidor, Studio, el nodo de red, los servicios de observación y de voz, el broker y los dos ayudantes de abajo; en él se han hecho actualizaciones de sus componentes desde GitHub (a través de Studio). La topología Docker Compose y su perfil TLS opcional se han construido y ejecutado de verdad con Docker Engine en WSL (`scripts/test_compose.sh`), pero **no en la Jetson**. Los scripts de copia de seguridad y restauración tienen una prueba de ida y vuelta que pasa, y los dos ayudantes tienen sus propios tests. Lo que **no** está probado: una instalación limpia en una máquina que nunca ha visto el proyecto y toda la topología Docker en su destino.
 
 ---
 
@@ -49,7 +49,7 @@ GPL-3.0-or-later - see LICENSE
 | Pruebas | 798 pruebas: un script de prueba para cada parte (`scripts/test_*.sh` y `test_*.py`); la topología Compose se construye y ejecuta con Docker en WSL |
 | Contrato | Puertos del banco: servidor 18080, Studio 18081, MQTT 18883 (nunca 1883), voz 18090 |
 | Funciona en | Una CM5 o cualquier máquina basada en Debian accesible por SSH; Docker Engine con Compose para la topología de contenedores |
-| En hardware real | Gobierna el banco de pruebas de la CM5 en uso diario, en una CM5 real que aloja otro software; aún no en la Jetson |
+| En hardware real | Ejecuta el banco de pruebas CM5, en una CM5 real que aloja otro software; todavía no en el Jetson |
 | Licencia | GPL-3.0-or-later |
 
 **Ir a:** [Resumen](#-resumen) · [Arquitectura](#-arquitectura) · [Seguridad](#-seguridad-y-protección) · [Interfaces](#-interfaces) · [Configuración](#-configuración) · [Inicio rápido](#-inicio-rápido) · [Pruebas](#-pruebas) · [Problemas](#-resolución-de-problemas) · [Estructura](#-estructura-del-repositorio) · [Relacionados](#-proyectos-relacionados)
@@ -64,8 +64,8 @@ Cada línea es una parte de este repositorio y la luz dice hasta dónde llega ho
 |---|---|---|
 | Software | 🟡 | El instalador del banco CM5 se ha ejecutado en una CM5 real que aloja otro software, que siguió sano; una instalación limpia en una máquina que nunca ha visto el proyecto no está probada. |
 | Pruebas | 🟡 | Los scripts de copia y restauración tienen una prueba de ida y vuelta que pasa, los dos ayudantes tienen sus propias pruebas, y la topología Docker con su perfil TLS opcional se construyó y ejecutó con Docker Engine en WSL; la topología completa no ha funcionado en su destino. |
-| Hardware | 🟠 | Gestiona el banco de pruebas CM5 en uso diario; nada ha funcionado en la Jetson. |
-| Actualizaciones | 🟠 | Las actualizaciones de los componentes desde GitHub, a través de Studio, se han hecho en el banco de pruebas CM5. |
+| Hardware | 🟡 | Ejecuta el banco de pruebas CM5; nada ha corrido en el Jetson. |
+| Actualizaciones | 🟡 | Las actualizaciones de los componentes desde GitHub, a través de Studio, se han hecho en el banco de pruebas CM5. |
 | Documentación | 🟢 | Ocho idiomas y el historial de cambios están al día. |
 
 ## 🎯 Resumen
@@ -264,7 +264,7 @@ El README y los textos existen en inglés, español, francés, italiano, alemán
 * **[ARMOR-NODE-ELECTRICAL](https://github.com/JuanenRac/ARMOR-NODE-ELECTRICAL)** - Nodo eléctrico: medidores, el mensaje de las lecturas de la red y las reglas de maniobra
 * **[ARMOR-NODE-ALARM](https://github.com/JuanenRac/ARMOR-NODE-ALARM)** - Nodo y panel de alarma: zonas, armado, retardos, sirena y PIN, con el servidor o sin él
 * **[ARMOR-NODE-HMI](https://github.com/JuanenRac/ARMOR-NODE-HMI)** - Panel táctil: el estado del sistema en una pantalla de pared, armar y reconocer, y el hogar del asistente de voz
-* **[ARMOR-NODE-SOLAR-HMI](https://github.com/JuanenRac/ARMOR-NODE-SOLAR-HMI)** - Pantalla táctil solar: las baterías y los inversores tal como los conoce ARMOR-SERVER (funciona en su placa real; la actualización por red no se ha probado en ella)
+* **[ARMOR-NODE-SOLAR-HMI](https://github.com/JuanenRac/ARMOR-NODE-SOLAR-HMI)** - Pantalla táctil solar: las baterías y los inversores tal como los conoce ARMOR-SERVER (funciona en su placa real)
 * **[ARMOR-NETWORK](https://github.com/JuanenRac/ARMOR-NETWORK)** - La red local: sus dispositivos, internet y lo que cambia
 * **[ARMOR-SERVER](https://github.com/JuanenRac/ARMOR-SERVER)** - Coordinador central: telemetría, alarmas, dispositivos, lecturas solares y cámaras
 * **[ARMOR-STUDIO](https://github.com/JuanenRac/ARMOR-STUDIO)** - Consola web: cámaras, radar, alarmas, energía solar y el diseñador 2D/3D del emplazamiento

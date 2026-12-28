@@ -34,7 +34,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**诚实性检查 - 今天真正能运行的部分：** CM5 测试台的安装程序已在一台托管其他软件的真实 CM5 上运行过，其他软件保持正常，测试台日常运行着服务器、Studio、网络节点、观察和语音服务、代理以及下面两个助手；其组件已通过 Studio 从 GitHub 更新过。Docker Compose 拓扑及其可选的 TLS 配置已在 WSL 的 Docker Engine 中真实构建并运行（`scripts/test_compose.sh`），但**没有在 Jetson 上**。备份和恢复脚本有通过的往返测试，两个助手有自己的测试。**尚未**证明的是：在从未见过该项目的机器上全新安装，以及整个 Docker 拓扑在目标设备上运行。
+**诚实性检查 - 今天真正能运行的部分：** 在该台架上已试过代理的 TLS、更新回退、主机防火墙和局域网证书。CM5 测试台的安装程序已在一台托管其他软件的真实 CM5 上运行过，其他软件保持正常，测试台运行着服务器、Studio、网络节点、观察和语音服务、代理以及下面两个助手；其组件已通过 Studio 从 GitHub 更新过。Docker Compose 拓扑及其可选的 TLS 配置已在 WSL 的 Docker Engine 中真实构建并运行（`scripts/test_compose.sh`），但**没有在 Jetson 上**。备份和恢复脚本有通过的往返测试，两个助手有自己的测试。**尚未**证明的是：在从未见过该项目的机器上全新安装，以及整个 Docker 拓扑在目标设备上运行。
 
 ---
 
@@ -49,7 +49,7 @@ GPL-3.0-or-later - see LICENSE
 | 测试 | 798 项：每个部分都有测试脚本（`scripts/test_*.sh` 和 `test_*.py`）；Compose 拓扑在 WSL 的 Docker 中构建并运行 |
 | 契约 | 测试台端口：服务器 18080、Studio 18081、MQTT 18883（绝不用 1883）、语音 18090 |
 | 运行位置 | CM5 或可通过 SSH 访问的任何基于 Debian 的机器；容器拓扑需要带 Compose 的 Docker Engine |
-| 真实硬件 | 日常运行 CM5 测试台，在托管其他软件的真实 CM5 上；尚未在 Jetson 上 |
+| 真实硬件 | 在托管其他软件的真实 CM5 上运行 CM5 测试台；尚未在 Jetson 上运行 |
 | 许可证 | GPL-3.0-or-later |
 
 **跳转到：** [概述](#-概述) · [架构](#-架构) · [安全](#-安全与防护) · [接口](#-接口) · [配置](#-配置) · [快速开始](#-快速开始) · [测试](#-测试) · [故障排除](#-故障排除) · [结构](#-仓库结构) · [相关项目](#-相关项目)
@@ -64,8 +64,8 @@ GPL-3.0-or-later - see LICENSE
 |---|---|---|
 | 软件 | 🟡 | CM5 测试台安装程序已在一台承载其他软件的真实 CM5 上运行，其他软件保持正常；在从未接触过本项目的干净机器上安装尚未证明。 |
 | 测试 | 🟡 | 备份与恢复脚本有通过的往返测试，两个辅助程序有各自的测试，带可选 TLS 配置的 Docker 拓扑已在 WSL 的 Docker Engine 中构建并运行；完整拓扑尚未在目标设备上运行。 |
-| 硬件 | 🟠 | 它在日常使用中运行 CM5 测试台；还没有在 Jetson 上运行过。 |
-| 更新 | 🟠 | 已在 CM5 测试台上通过 Studio 完成了从 GitHub 更新各组件。 |
+| 硬件 | 🟡 | 它运行 CM5 测试台；尚未在 Jetson 上运行任何内容。 |
+| 更新 | 🟡 | 已在 CM5 测试台上通过 Studio 完成了从 GitHub 更新各组件。 |
 | 文档 | 🟢 | 八种语言和更新日志均为最新。 |
 
 ## 🎯 概述
@@ -264,7 +264,7 @@ README 和文本提供英语、西班牙语、法语、意大利语、德语、�
 * **[ARMOR-NODE-ELECTRICAL](https://github.com/JuanenRac/ARMOR-NODE-ELECTRICAL)** - 电气节点：电表、电网读数的消息和切换规则
 * **[ARMOR-NODE-ALARM](https://github.com/JuanenRac/ARMOR-NODE-ALARM)** - 报警节点与面板：防区、布防、延时、警笛和 PIN，可配合服务器也可独立使用
 * **[ARMOR-NODE-HMI](https://github.com/JuanenRac/ARMOR-NODE-HMI)** - 触摸面板：壁挂屏幕上的系统状态、布防与确认，以及语音助手的所在
-* **[ARMOR-NODE-SOLAR-HMI](https://github.com/JuanenRac/ARMOR-NODE-SOLAR-HMI)** - 太阳能触摸屏：按 ARMOR-SERVER 掌握的情况显示电池和逆变器（可在真实电路板上运行；网络更新尚未在板上试过）
+* **[ARMOR-NODE-SOLAR-HMI](https://github.com/JuanenRac/ARMOR-NODE-SOLAR-HMI)** - 太阳能触摸屏：按 ARMOR-SERVER 掌握的情况显示电池和逆变器（可在真实电路板上运行）
 * **[ARMOR-NETWORK](https://github.com/JuanenRac/ARMOR-NETWORK)** - 本地网络：其设备、互联网以及变化
 * **[ARMOR-SERVER](https://github.com/JuanenRac/ARMOR-SERVER)** - 中央协调器：遥测、报警、设备、太阳能读数和摄像头
 * **[ARMOR-STUDIO](https://github.com/JuanenRac/ARMOR-STUDIO)** - 网页控制台：摄像头、雷达、报警、太阳能以及 2D/3D 场地设计器

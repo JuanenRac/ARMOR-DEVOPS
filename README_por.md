@@ -34,7 +34,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**Verificação de honestidade - o que funciona hoje:** O instalador da bancada do CM5 foi executado num CM5 real que aloja outro software, que se manteve saudável, e a bancada corre em uso diário com o servidor, o Studio, o nó de rede, os serviços de observação e de voz, o broker e os dois assistentes abaixo; nela foram feitas atualizações dos seus componentes a partir do GitHub (através do Studio). A topologia Docker Compose e o seu perfil TLS opcional foram construídos e executados a sério com o Docker Engine no WSL (`scripts/test_compose.sh`), mas **não no Jetson**. Os scripts de cópia de segurança e restauro têm um teste de ida e volta que passa, e os dois assistentes têm os seus próprios testes. O que **não** está provado: uma instalação limpa numa máquina que nunca viu o projeto e toda a topologia Docker no seu destino.
+**Verificação de honestidade - o que funciona hoje:** Nessa bancada foram testados o broker com TLS, a reversão de uma atualização, a firewall da máquina e o certificado LAN. O instalador da bancada do CM5 foi executado num CM5 real que aloja outro software, que se manteve saudável, e a bancada corre com o servidor, o Studio, o nó de rede, os serviços de observação e de voz, o broker e os dois assistentes abaixo; nela foram feitas atualizações dos seus componentes a partir do GitHub (através do Studio). A topologia Docker Compose e o seu perfil TLS opcional foram construídos e executados a sério com o Docker Engine no WSL (`scripts/test_compose.sh`), mas **não no Jetson**. Os scripts de cópia de segurança e restauro têm um teste de ida e volta que passa, e os dois assistentes têm os seus próprios testes. O que **não** está provado: uma instalação limpa numa máquina que nunca viu o projeto e toda a topologia Docker no seu destino.
 
 ---
 
@@ -49,7 +49,7 @@ GPL-3.0-or-later - see LICENSE
 | Testes | 798 testes: um script de teste para cada parte (`scripts/test_*.sh` e `test_*.py`); a topologia Compose é construída e executada com Docker no WSL |
 | Contrato | Portas da bancada: servidor 18080, Studio 18081, MQTT 18883 (nunca 1883), voz 18090 |
 | Funciona em | Um CM5 ou qualquer máquina baseada em Debian acessível por SSH; Docker Engine com Compose para a topologia de contentores |
-| Em hardware real | Faz correr a bancada de testes do CM5 em uso diário, num CM5 real que aloja outro software; ainda não no Jetson |
+| Em hardware real | Executa a bancada CM5, numa CM5 real que aloja outro software; ainda não no Jetson |
 | Licença | GPL-3.0-or-later |
 
 **Ir para:** [Visão geral](#-visão-geral) · [Arquitetura](#-arquitetura) · [Segurança](#-segurança-e-proteção) · [Interfaces](#-interfaces) · [Configuração](#-configuração) · [Início rápido](#-início-rápido) · [Testes](#-testes) · [Problemas](#-resolução-de-problemas) · [Estrutura](#-estrutura-do-repositório) · [Relacionados](#-projetos-relacionados)
@@ -64,8 +64,8 @@ Cada linha é uma parte deste repositório e a luz diz até onde chega hoje. É 
 |---|---|---|
 | Software | 🟡 | O instalador da bancada CM5 correu num CM5 real que aloja outro software, que se manteve saudável; uma instalação limpa numa máquina que nunca viu o projeto não está provada. |
 | Testes | 🟡 | Os scripts de cópia de segurança e restauro têm um teste de ida e volta que passa, os dois auxiliares têm testes próprios, e a topologia Docker com o seu perfil TLS opcional foi construída e executada com o Docker Engine no WSL; a topologia completa não correu no seu destino. |
-| Hardware | 🟠 | Faz funcionar a bancada de testes CM5 em uso diário; nada funcionou no Jetson. |
-| Atualizações | 🟠 | As atualizações dos componentes a partir do GitHub, através do Studio, foram feitas na bancada de testes CM5. |
+| Hardware | 🟡 | Executa a bancada CM5; nada correu no Jetson. |
+| Atualizações | 🟡 | As atualizações dos componentes a partir do GitHub, através do Studio, foram feitas na bancada de testes CM5. |
 | Documentação | 🟢 | Oito idiomas e o registo de alterações estão atualizados. |
 
 ## 🎯 Visão geral
@@ -264,7 +264,7 @@ O **A.R.M.O.R.** (Autonomous Radar & Multimodal Observation Range) é um sistema
 * **[ARMOR-NODE-ELECTRICAL](https://github.com/JuanenRac/ARMOR-NODE-ELECTRICAL)** - Nó elétrico: contadores, a mensagem das leituras da rede e as regras de comutação
 * **[ARMOR-NODE-ALARM](https://github.com/JuanenRac/ARMOR-NODE-ALARM)** - Nó e painel de alarme: zonas, armar, atrasos, sirene e PIN, com o servidor ou sem ele
 * **[ARMOR-NODE-HMI](https://github.com/JuanenRac/ARMOR-NODE-HMI)** - Painel tátil: o estado do sistema num ecrã de parede, armar e reconhecer, e a casa do assistente de voz
-* **[ARMOR-NODE-SOLAR-HMI](https://github.com/JuanenRac/ARMOR-NODE-SOLAR-HMI)** - Ecrã tátil solar: as baterias e os inversores tal como o ARMOR-SERVER os conhece (funciona na sua placa real; a atualização pela rede ainda não foi experimentada nela)
+* **[ARMOR-NODE-SOLAR-HMI](https://github.com/JuanenRac/ARMOR-NODE-SOLAR-HMI)** - Ecrã tátil solar: as baterias e os inversores tal como o ARMOR-SERVER os conhece (funciona na sua placa real)
 * **[ARMOR-NETWORK](https://github.com/JuanenRac/ARMOR-NETWORK)** - A rede local: os seus dispositivos, a internet e o que muda
 * **[ARMOR-SERVER](https://github.com/JuanenRac/ARMOR-SERVER)** - Coordenador central: telemetria, alarmes, dispositivos, leituras solares e câmaras
 * **[ARMOR-STUDIO](https://github.com/JuanenRac/ARMOR-STUDIO)** - Consola web: câmaras, radar, alarmes, energia solar e o desenhador 2D/3D do local
