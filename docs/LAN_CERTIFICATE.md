@@ -40,7 +40,7 @@ With `ARMOR_LAN_SERVE_DIR` set, the program writes a copy of `fullchain.pem`, `c
 
 * Whoever holds `ca.key` can issue certificates that the devices trusting the authority accept, for private addresses: keep the folder to yourself, back it up like any other secret, and never put it in a repository.
 * `remove` puts the folder aside (`lan-ca.removed-<time>`); nothing is deleted. Devices that installed the old authority should remove it.
-* Nothing here has run on the CM5: the tests make an authority and a certificate in a throwaway folder with openssl and check that the chain verifies for the address and not for another.
+* The LAN certificate has been tried on the bench. The automatic tests make an authority and a certificate in a throwaway folder with openssl and check that the chain verifies for the address and not for another.
 
 ## From Studio
 

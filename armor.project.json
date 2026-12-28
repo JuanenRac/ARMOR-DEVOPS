@@ -15,7 +15,7 @@
   "deployment_target": "CM5 test bench (systemd) and any Docker host",
   "maturity": "established",
   "evidence": "bench",
-  "evidence_record": "Works on the maintainer's CM5 test bench: the installer and the updates of the components.",
+  "evidence_record": "Works on the maintainer's CM5 test bench: the installer, the updates of the components, the broker over TLS, the upgrade rollback, the host firewall and the LAN certificate.",
   "family": "Operations",
   "parent": "ARMOR-SERVER",
   "native_version": "0.8.0.6",

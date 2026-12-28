@@ -40,7 +40,7 @@ running system. For a bench without Docker see [CM5 test bench](CM5_TEST_BENCH.m
 The broker (18883) accepts only the **field** network and this machine; the server (18080) and Studio (18081) accept only the **clients'** network and this machine when `--clients` is given (without it they stay as open as
 they were, protected by the login). Nothing else is mentioned and the policy is *accept*, so SSH, another project's ports and DNS are untouched. It acts on the machine's input: services installed natively are covered,
 a port published by Docker is not (keep those on loopback behind Caddy). A remote way in through a router's port forwarding arrives from the router's or the Internet's address: give `--clients` only if that address is
-in it, or leave `--clients` out. **Never forward the broker's port.** The rules have been tested as text only (`scripts/test_firewall.sh`); they have not been loaded on a machine.
+in it, or leave `--clients` out. **Never forward the broker's port.** The rules are checked as text (`scripts/test_firewall.sh`) and the firewall has been tried on the bench.
 
 With `--clients`, the HTTP ports of the server accept only the clients' network, so a machine in the field network that speaks HTTP to the server is refused too: the HTTP ingestion of solar, electrical and network readings from another machine, and a wall panel placed in the field network (its session and its summary). The nodes publish by MQTT, which the broker accepts from the field network; for the others, give `--clients` the address or the network of that machine, or leave `--clients` out, and keep the wall panel in a network the clients' rule lets through.
 

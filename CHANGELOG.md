@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Tried on the bench:** the broker over TLS, the upgrade rollback, the host firewall and the LAN certificate; the README, the manifest and the pages say so.
 - **What has been proven on real hardware:** the manifest says bench evidence: it works on the CM5 test bench.
 - The test count in the READMEs matches the tests that run now.
 
