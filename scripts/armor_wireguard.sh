@@ -47,7 +47,7 @@ COMMAND="${1:-}"
 shift
 NAME=""
 if [[ "$COMMAND" == add-peer || "$COMMAND" == show || "$COMMAND" == remove-peer ]]; then
-  NAME="${1:-}"; [[ -n "$NAME" ]] || fail "$COMMAND wants the name of the peer, such as phone-juan"; valid_name "$NAME" || fail "the name of a peer is letters, digits, - and _ (at most 32)"; shift
+  NAME="${1:-}"; [[ -n "$NAME" ]] || fail "$COMMAND wants the name of the peer, such as phone-alex"; valid_name "$NAME" || fail "the name of a peer is letters, digits, - and _ (at most 32)"; shift
 fi
 while [[ $# -gt 0 ]]; do
   case "$1" in

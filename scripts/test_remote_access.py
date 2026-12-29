@@ -105,19 +105,19 @@ class RemoteAccessTest(unittest.TestCase):
         vpn: Any = state["wireguard"]                                 # type: ignore[index]
         self.assertTrue(vpn["configured"])
         self.assertEqual((vpn["endpoint"], vpn["subnet"], vpn["lan"]), ("casa.example.org:51999", "10.66.0.0/24", "192.168.1.0/24"))
-        status, made = self.call("POST", "/v1/remote/wireguard/peers", {"name": "phone-juan"})
+        status, made = self.call("POST", "/v1/remote/wireguard/peers", {"name": "phone-alex"})
         self.assertEqual(status, 201, made)
         self.assertIn("PrivateKey = PRIV", str(made["config"]))
         self.assertIn("Endpoint = casa.example.org:51999", str(made["config"]))
-        self.assertEqual(self.call("POST", "/v1/remote/wireguard/peers", {"name": "phone-juan"})[0], 422)  # already there
-        status, again = self.call("GET", "/v1/remote/wireguard/peers/phone-juan")
+        self.assertEqual(self.call("POST", "/v1/remote/wireguard/peers", {"name": "phone-alex"})[0], 422)  # already there
+        status, again = self.call("GET", "/v1/remote/wireguard/peers/phone-alex")
         self.assertEqual((status, again["config"]), (200, made["config"]))
         status, state = self.call("GET", "/v1/remote")
         peers = state["wireguard"]["peers"]                      # type: ignore[index]
-        self.assertEqual([(peer["name"], peer["address"]) for peer in peers], [("phone-juan", "10.66.0.2")])
+        self.assertEqual([(peer["name"], peer["address"]) for peer in peers], [("phone-alex", "10.66.0.2")])
         self.assertNotIn("PRIV", json.dumps(state), "the state never carries a key")
-        self.assertEqual(self.call("POST", "/v1/remote/wireguard/peers/phone-juan/remove")[0], 200)
-        self.assertEqual(self.call("GET", "/v1/remote/wireguard/peers/phone-juan")[0], 422)
+        self.assertEqual(self.call("POST", "/v1/remote/wireguard/peers/phone-alex/remove")[0], 200)
+        self.assertEqual(self.call("GET", "/v1/remote/wireguard/peers/phone-alex")[0], 422)
 
         # the dynamic DNS name
         self.assertEqual(self.call("POST", "/v1/remote/ddns/setup", {"provider": "nothing"})[0], 422)
