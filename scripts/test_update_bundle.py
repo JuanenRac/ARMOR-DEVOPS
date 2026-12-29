@@ -429,6 +429,9 @@ class UpdateBundleTest(unittest.TestCase):
         self.assertEqual(self.versions(), self.OLD)
         self.assertEqual({row["state"] for row in report["components"]}, {"rolled_back"})
         self.assertEqual((self.prefix / "current" / "server" / "dist" / "server.mjs").read_text(encoding="utf-8"), "old server")
+        undone = [folder for folder in (self.prefix / "releases").iterdir() if (folder / self.agent.FAILED_MARK).exists()]
+        self.assertTrue(undone)                                            # "go back" never picks what was undone
+        self.assertNotIn((self.prefix / "current").resolve(), [folder.resolve() for folder in undone])
 
     def test_a_service_that_fails_in_the_middle_takes_back_what_went_in_before(self) -> None:
         # the network watcher stops as soon as its new files are in

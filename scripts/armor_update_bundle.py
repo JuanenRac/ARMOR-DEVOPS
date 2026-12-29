@@ -590,10 +590,13 @@ def _put_back(agent: Any, entry: dict[str, Any]) -> None:
     component = entry["component"]
     info = agent.COMPONENTS[component]
     if info["kind"] == "release-dir":
+        undone = (Path(agent.PREFIX) / "current").resolve()
         link = Path(agent.PREFIX) / "current.new"
         link.unlink(missing_ok=True)
         link.symlink_to(entry["previous"])
         os.replace(link, Path(agent.PREFIX) / "current")
+        if undone != (Path(agent.PREFIX) / "current").resolve() and undone.is_dir():
+            (undone / agent.FAILED_MARK).touch()               # undone: "go back" never picks it
         return
     backup = folder(agent) / "backup" / component
     target = Path(agent.PREFIX) / str(info["target"])
