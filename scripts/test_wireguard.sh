@@ -44,7 +44,7 @@ refused plan --endpoint casa.example.org --route-lan "eth0; reboot"
 refused add-peer
 refused add-peer "bad name" --endpoint x
 refused frobnicate
-refused add-peer phone-juan                       # before setup
+refused add-peer phone-alex                       # before setup
 
 # setup
 OUT="$("$WG" setup --endpoint casa.example.org:51999 --lan 192.168.1.0/24 2>&1)"
@@ -58,7 +58,7 @@ if [[ "$(uname -s)" == Linux ]]; then [[ "$(stat -c %a "$TMP/etc/armor-wg0.conf"
 [[ "$(grep -c '^ARMOR_VPN_NETWORKS=' "$TMP/armor.env")" == "1" ]] && ok || bad "setup twice must not repeat the line"
 
 # peers
-ADD="$("$WG" add-peer phone-juan 2>&1)"
+ADD="$("$WG" add-peer phone-alex 2>&1)"
 expect_in "$ADD" "Address = 10.66.0.2/32"
 expect_in "$ADD" "Endpoint = casa.example.org:51999"
 expect_in "$ADD" "AllowedIPs = 10.66.0.0/24, 192.168.1.0/24"
@@ -68,12 +68,12 @@ SECOND="$("$WG" add-peer laptop 2>&1)"
 expect_in "$SECOND" "Address = 10.66.0.3/32"
 FULL="$("$WG" add-peer tablet --full-tunnel 2>&1)"
 expect_in "$FULL" "AllowedIPs = 0.0.0.0/0"
-refused add-peer phone-juan
+refused add-peer phone-alex
 LIST="$("$WG" list)"
-expect_in "$LIST" "phone-juan  10.66.0.2"
+expect_in "$LIST" "phone-alex  10.66.0.2"
 expect_in "$LIST" "laptop  10.66.0.3"
 grep -c '^\[Peer\]' "$TMP/etc/armor-wg0.conf" | grep -qx 3 && ok || bad "three peers expected in the server file"
-SHOWN="$("$WG" show phone-juan 2>&1)"
+SHOWN="$("$WG" show phone-alex 2>&1)"
 expect_in "$SHOWN" "PrivateKey = PRIV"
 # the private key of a peer is never in the server file, and the server's is never in a peer's
 expect_out "$(cat "$TMP/etc/armor-wg0.conf")" "$(grep -m1 PrivateKey <<<"$SHOWN" | sed 's/PrivateKey = //')"
@@ -81,7 +81,7 @@ expect_out "$(cat "$TMP/etc/armor-wg0.conf")" "$(grep -m1 PrivateKey <<<"$SHOWN"
 # removing a peer removes it from the server file and frees nothing else
 "$WG" remove-peer laptop >/dev/null 2>&1
 expect_out "$(cat "$TMP/etc/armor-wg0.conf")" "# peer: laptop"
-expect_in  "$(cat "$TMP/etc/armor-wg0.conf")" "# peer: phone-juan"
+expect_in  "$(cat "$TMP/etc/armor-wg0.conf")" "# peer: phone-alex"
 refused show laptop
 # the address of the removed peer is reused by the next one
 expect_in "$("$WG" add-peer watch 2>&1)" "Address = 10.66.0.3/32"
@@ -89,7 +89,7 @@ expect_in "$("$WG" add-peer watch 2>&1)" "Address = 10.66.0.3/32"
 # routing to the nodes of the house is optional and only written when asked
 "$WG" setup --endpoint casa.example.org --route-lan eth0 >/dev/null 2>&1
 expect_in "$(cat "$TMP/etc/armor-wg0.conf")" "masquerade"
-expect_in "$(cat "$TMP/etc/armor-wg0.conf")" "# peer: phone-juan"
+expect_in "$(cat "$TMP/etc/armor-wg0.conf")" "# peer: phone-alex"
 
 echo "armor_wireguard tests: $PASSED passed, $FAILED failed"
 [[ "$FAILED" -eq 0 ]]
