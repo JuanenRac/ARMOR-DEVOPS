@@ -131,4 +131,23 @@ grep -q 'mosquitto.db' <<<"$TARV"
 if "$HERE/backup_data.sh" --data-dir "$WORK/data" --out-dir "$WORK/voluout2" --passphrase-file "$WORK/pass" --compose-volume does-not-exist 2>/dev/null; then echo "a missing volume was accepted" >&2; exit 1; fi
 [[ -z "$(ls "$WORK"/voluout2/*.enc 2>/dev/null)" ]] || { echo "a backup with a missing volume left an archive" >&2; exit 1; }
 
+# A long listing (a few thousand files) is restored like a short one.
+mkdir -p "$WORK/many/cache"
+for ((n = 0; n < 4000; n++)); do : >"$WORK/many/cache/a-rather-long-file-name-of-a-cached-package-number-$n"; done
+"$HERE/backup_data.sh" --data-dir "$WORK/many" --out-dir "$WORK/manyout" --passphrase-file "$WORK/pass" >/dev/null
+DONEM="$("$HERE/restore_data.sh" --file "$(ls "$WORK"/manyout/*.enc)" --data-dir "$WORK/manyback" --passphrase-file "$WORK/pass" --apply)"
+grep -q 'ARMOR_RESTORE=PASS' <<<"$DONEM"
+[[ -f "$WORK/manyback/cache/a-rather-long-file-name-of-a-cached-package-number-3999" ]]
+
+# A folder this user cannot read (the one of a service with its own user) is left out and named; the rest is backed up and verified. Root, and Windows, read everything.
+mkdir -p "$WORK/locked/network-watch" && echo '{}' >"$WORK/locked/state.json" && echo x >"$WORK/locked/network-watch/inventory.json"
+chmod 000 "$WORK/locked/network-watch"
+if ! ls "$WORK/locked/network-watch" >/dev/null 2>&1; then
+  OUTL="$("$HERE/backup_data.sh" --data-dir "$WORK/locked" --out-dir "$WORK/lockedout" --passphrase-file "$WORK/pass" 2>"$WORK/locked.err")"
+  grep -q 'skipped=1' <<<"$OUTL"
+  grep -q 'network-watch' "$WORK/locked.err"
+  [[ -f "$(ls "$WORK"/lockedout/*.enc).sha256" ]]
+fi
+chmod 755 "$WORK/locked/network-watch"
+
 echo "ARMOR_BACKUP_TEST=PASS"

@@ -643,6 +643,18 @@ def own(path: Path, owner: str) -> None:
     subprocess.run(["chown", "-R", f"{owner}:{owner}", str(path)], capture_output=True, check=False)
 
 
+# A release folder that did not come up carries this file: "go back" never picks it again.
+FAILED_MARK = ".armor-failed"
+
+
+def point_current(target: Path | str) -> None:
+    """`current` is replaced in one step: it always points to a whole release."""
+    link = PREFIX / "current.new"
+    link.unlink(missing_ok=True)
+    link.symlink_to(target)
+    os.replace(link, PREFIX / "current")
+
+
 def prune_old(folder: Path, prefix: str = "", protect: tuple[Path, ...] = ()) -> None:
     """Keep the newest KEEP_OLD folders that start with `prefix`; anything else in the folder - what the installer set aside - is never touched.
     The newest is the one with the latest NAME (they are named by the time they were made): the time of modification cannot be trusted, because a release folder is a copy of
@@ -780,6 +792,18 @@ def stage_server(job: Job, release_folder: Path) -> None:
 
 
 def install_release_dir(job: Job, component: str, staged: Path, version: str) -> dict[str, object]:
+    """Server or Studio: a new release folder. One that fails on the way (or does not come up) is removed, so that "go back" never picks it."""
+    made: list[Path] = []
+    try:
+        return build_release_dir(job, component, staged, version, made)
+    except BaseException:
+        for folder in made:
+            if folder.resolve() != (PREFIX / "current").resolve():
+                shutil.rmtree(folder, ignore_errors=True)
+        raise
+
+
+def build_release_dir(job: Job, component: str, staged: Path, version: str, made: list[Path]) -> dict[str, object]:
     """Server or Studio: a new release folder is made from the current one with that one part replaced; `current` points to it once it is ready."""
     part = str(COMPONENTS[component]["part"])
     unit = str(COMPONENTS[component]["service"])
@@ -792,7 +816,9 @@ def install_release_dir(job: Job, component: str, staged: Path, version: str) ->
         number += 1
     job.step("install", "running", 5)
     job.say(f"making the release folder {target.name} from {current.name}")
+    made.append(target)
     shutil.copytree(current, target, symlinks=True, copy_function=link_or_copy)
+    (target / FAILED_MARK).unlink(missing_ok=True)                 # the mark of the folder this one is copied from is not its own
     source = staged / part
     if not source.is_dir():
         raise Refused(422, "bad_archive")
@@ -826,29 +852,19 @@ def install_release_dir(job: Job, component: str, staged: Path, version: str) ->
     job.step("install", "done")
     if part == "server":
         if staging_enabled():
-            try:
-                stage_server(job, target)
-            except Refused:
-                shutil.rmtree(target, ignore_errors=True)               # the new folder is of no use, and `current` was never touched
-                raise
+            stage_server(job, target)
         else:
             job.step("stage", "skipped")
     job.step("restart", "running", 10)
     previous = os.readlink(PREFIX / "current")
     job.say("switching `current` and restarting " + unit)
-    link = PREFIX / "current.new"
-    link.unlink(missing_ok=True)
-    link.symlink_to(target)
-    os.replace(link, PREFIX / "current")
+    point_current(target)
     systemctl("restart", unit)
     job.step("restart", "done")
     job.step("check", "running", 20)
     if not healthy(component, unit):
         job.say("it does not answer: putting the previous release back")
-        back = PREFIX / "current.new"
-        back.unlink(missing_ok=True)
-        back.symlink_to(previous)
-        os.replace(back, PREFIX / "current")
+        point_current(previous)
         systemctl("restart", unit)
         raise Refused(500, "unhealthy_rolled_back")
     job.step("check", "done")
@@ -1015,13 +1031,12 @@ def rollback_job(component: str) -> Job:
                 if info["kind"] == "release-dir":
                     releases = sorted((entry for entry in (PREFIX / "releases").iterdir() if entry.is_dir()), key=lambda entry: entry.name)   # named by the time they were made
                     current = (PREFIX / "current").resolve()
-                    older = [entry for entry in releases if entry.name < current.name]
+                    older = [entry for entry in releases if entry.name < current.name and not (entry / FAILED_MARK).exists()]
                     if not older:
                         raise Refused(404, "nothing_to_go_back_to")
-                    link = PREFIX / "current.new"
-                    link.unlink(missing_ok=True)
-                    link.symlink_to(older[-1])
-                    os.replace(link, PREFIX / "current")
+                    running = os.readlink(PREFIX / "current")
+                    chosen = older[-1]
+                    point_current(chosen)
                     job.say(f"`current` points to {older[-1].name} again")
                 else:
                     backups = sorted((entry for entry in (PREFIX / "releases-old").glob(f"maint-{component}-*") if entry.is_dir()), key=lambda entry: entry.name)
@@ -1046,7 +1061,13 @@ def rollback_job(component: str) -> Job:
                 systemctl("restart", unit)
                 job.step(f"{component}.check", "running", 30)
                 if not healthy(component, unit, wait=25.0):
-                    raise Refused(500, "unhealthy")
+                    if info["kind"] != "release-dir":
+                        raise Refused(500, "unhealthy")
+                    job.say("it does not answer: putting back the release that was running")
+                    (chosen / FAILED_MARK).touch()
+                    point_current(running)
+                    systemctl("restart", unit)
+                    raise Refused(500, "unhealthy_rolled_back")
                 job.step(f"{component}.check", "done")
                 job.finish()
             except Refused as refusal:

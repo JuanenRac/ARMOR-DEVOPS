@@ -48,11 +48,13 @@ if [[ "$APPLY" -ne 1 ]]; then
 fi
 
 # An archive never contains absolute paths or parent references; refuse one that does.
-if echo "$LISTING" | grep -qE '(^/|(^|/)\.\.(/|$))'; then echo "the archive holds unsafe paths" >&2; exit 1; fi
+# No pipes here: with a long listing the reader of a pipe leaves early, the writer dies of it and `pipefail` ends the script without a word (or lets a bad path through).
+if grep -qE '(^/|(^|/)\.\.(/|$))' <<<"$LISTING"; then echo "the archive holds unsafe paths" >&2; exit 1; fi
 
 PARENT="$(cd "$(dirname "$DATA_DIR")" && pwd)"
 BASE="$(basename "$DATA_DIR")"
-ARCHIVE_BASE="$(echo "$LISTING" | head -n1 | cut -d/ -f1)"
+FIRST="${LISTING%%$'\n'*}"
+ARCHIVE_BASE="${FIRST%%/*}"
 [[ "$ARCHIVE_BASE" != "armor-volumes" ]] || { echo "the archive does not start with a data directory" >&2; exit 1; }
 if [[ -d "$DATA_DIR" && -n "$(ls -A "$DATA_DIR" 2>/dev/null)" ]]; then
   MOVED="$PARENT/$BASE.before-restore-$(date -u +%Y%m%dT%H%M%SZ)"

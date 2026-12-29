@@ -84,6 +84,19 @@ BASE="$(basename "$(cd "$DATA_DIR" && pwd)")"
 EXCLUDES=(--exclude="$BASE/*.tmp")
 [[ "$WITH_MEDIA" -eq 1 ]] || EXCLUDES+=(--exclude="$BASE/media")
 
+# What this user cannot read (the folder of a service with a user of its own, a file only root opens) is left out and named: tar would fail on it, and no backup would be verified.
+SKIPPED=0
+PRUNED=()
+[[ "$WITH_MEDIA" -eq 1 ]] || PRUNED=(-path "$BASE/media" -prune -o)
+UNREADABLE="$(cd "$PARENT" && find "$BASE" -mindepth 1 "${PRUNED[@]+"${PRUNED[@]}"}" \( ! -readable -o -type d ! -executable \) -print -prune)" || { echo "the data directory could not be looked through (nothing was backed up)" >&2; exit 1; }
+if [[ -n "$UNREADABLE" ]]; then
+  EXCLUDES+=(--anchored --no-wildcards)
+  while IFS= read -r path; do
+    EXCLUDES+=(--exclude="$path"); SKIPPED=$((SKIPPED + 1))
+    echo "not in the backup (this user cannot read it): $path" >&2
+  done <<<"$UNREADABLE"
+fi
+
 umask 077
 STAGE=""
 if [[ "${#VOLUMES[@]}" -gt 0 ]]; then
@@ -134,4 +147,4 @@ if [[ "$KEEP" -gt 0 ]]; then
   mapfile -t OLD < <(ls -1 "$OUT_DIR"/armor-data-*.tar.gz.enc 2>/dev/null | sort -r | tail -n +"$((KEEP + 1))")
   for f in "${OLD[@]}"; do [[ -n "$f" ]] && rm -f -- "$f" "$f.sha256"; done
 fi
-echo "ARMOR_BACKUP=PASS file=$TARGET entries=$COUNT media=$WITH_MEDIA volumes=${#VOLUMES[@]}"
+echo "ARMOR_BACKUP=PASS file=$TARGET entries=$COUNT media=$WITH_MEDIA volumes=${#VOLUMES[@]} skipped=$SKIPPED"

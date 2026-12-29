@@ -827,6 +827,41 @@ class MaintenanceTest(unittest.TestCase):
         self.assertIn("unhealthy_rolled_back", view["error"])
         self.assertEqual(os.readlink(self.prefix / "current"), before)
 
+    def test_going_back_never_picks_a_release_that_failed(self) -> None:
+        def publish(version: str) -> None:
+            self.publish("ARMOR-SERVER", version, {"server/dist/server.mjs": version.encode(), "server/package.json": ('{"version":"%s"}' % version).encode()}, "server")
+
+        publish("0.5.6")
+        FakeGitHub.healthy = False
+        original = self.agent.healthy
+        self.agent.healthy = lambda component, unit, wait=40.0: original(component, unit, wait=3.0)
+        try:
+            self.assertIn("unhealthy_rolled_back", self.wait(self.agent.update_job(["server"], False))["error"])
+        finally:
+            self.agent.healthy = original
+            FakeGitHub.healthy = True
+        self.assertEqual(len([entry for entry in (self.prefix / "releases").iterdir() if entry.is_dir()]), 1)   # the failed one is not left behind
+        publish("0.5.7")
+        self.assertEqual(self.wait(self.agent.update_job(["server"], False))["state"], "done")
+        self.assertEqual(self.wait(self.agent.rollback_job("server"))["state"], "done")
+        self.assertEqual(self.agent.installed_version("server"), "0.5.4")
+
+    def test_going_back_to_a_release_that_does_not_answer_puts_the_running_one_back(self) -> None:
+        self.publish("ARMOR-SERVER", "0.5.5", {"server/dist/server.mjs": b"new", "server/package.json": b'{"version":"0.5.5"}'}, "server")
+        self.assertEqual(self.wait(self.agent.update_job(["server"], False))["state"], "done")
+        running = os.readlink(self.prefix / "current")
+        answers = iter([False, True])
+        original = self.agent.healthy
+        self.agent.healthy = lambda component, unit, wait=40.0: next(answers)
+        try:
+            view = self.wait(self.agent.rollback_job("server"))
+        finally:
+            self.agent.healthy = original
+        self.assertIn("unhealthy_rolled_back", view["error"])
+        self.assertEqual(os.readlink(self.prefix / "current"), running)
+        again = self.wait(self.agent.rollback_job("server"))                   # the release that did not answer is not offered twice
+        self.assertIn("nothing_to_go_back_to", again["error"])
+
     # ---- trying the new server before the switch (blue/green) ----
     def stand_in_node(self) -> Path:
         """A stand-in for `node`: it answers /healthz on ARMOR_PORT when the server file says `ok`, exits when it says `crash`, and never answers when it says `hang`; it writes down what it was given."""

@@ -887,6 +887,9 @@ EOF
 fi
 
 if [[ "$WITH_BACKUP" -eq 1 ]]; then
+  # The watcher keeps its folder for its own user: the backup joins that group to copy what it knows of the network.
+  BACKUP_GROUPS=""
+  [[ "$WITH_NETWORK" -ne 1 ]] || BACKUP_GROUPS="SupplementaryGroups=$NETWORK_USER"
   cat >/etc/systemd/system/armor-backup.service <<EOF
 [Unit]
 Description=A.R.M.O.R. encrypted backup of $PREFIX/data
@@ -895,6 +898,7 @@ Description=A.R.M.O.R. encrypted backup of $PREFIX/data
 Type=oneshot
 User=$SERVICE_USER
 Group=$SERVICE_USER
+$BACKUP_GROUPS
 ExecStart=$PREFIX/bin/backup_data.sh --data-dir $PREFIX/data --out-dir $PREFIX/backups --passphrase-file $PREFIX/etc/armor.backup.passphrase
 MemoryMax=256M
 TasksMax=16
@@ -956,6 +960,7 @@ if [[ "$ok" -ne 1 ]]; then
   journalctl -u armor-server -u armor-studio -n 30 --no-pager >&2 || true
   # An upgrade that does not come up goes back to the release that was running (a first install has none to go back to).
   if rollback_current "$PREFIX" "$PREVIOUS_RELEASE"; then
+    : >"$RELEASE/.armor-failed"   # "go back" from Studio never picks a release that did not come up
     say "the new release did not become healthy: going back to $PREVIOUS_RELEASE"
     systemctl restart armor-server armor-studio || true
     [[ "$WITH_AI" -ne 1 ]] || systemctl restart armor-server-ai || true
