@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ### Fixed
 
+
+- `scripts/test_compose.sh` runs in a Compose project of its own. It used the name of the real installation, so on a machine with ARMOR installed with Docker it recreated its containers and its cleanup deleted its volumes.
 - **The daily backup works next to the network watcher.** Its folder belongs to another user, `tar` failed on it and no archive was verified. The backup service now joins that group, and anything it still cannot read is left out, named in the log and counted (`skipped=N`).
 - **A backup with thousands of files can be restored again:** the restore ended without a message when the listing was long.
 - **"Go back" never picks a release that failed:** a release folder that did not come up is removed (or marked by the installer), and if the one gone back to does not answer, the release that was running is put back.

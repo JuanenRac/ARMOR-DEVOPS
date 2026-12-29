@@ -335,5 +335,12 @@ class PublicCertificateModeTests(unittest.TestCase):
         self.assertNotIn("email ", self.CADDYFILE.replace("e-mail", ""))
 
 
+class ComposeRunTests(unittest.TestCase):
+    def test_the_docker_run_never_touches_the_installed_project(self):
+        script = (ROOT / "scripts" / "test_compose.sh").read_text(encoding="utf-8")
+        self.assertIn('COMPOSE="$DOCKER compose -p armor-test-$$"', script)
+        self.assertNotRegex(script, r"\$DOCKER compose (?!-p )")   # every call goes through the project of the test
+
+
 if __name__ == "__main__":
     unittest.main()

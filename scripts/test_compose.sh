@@ -9,9 +9,11 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 W="$(mktemp -d)"
 DOCKER="docker"; docker info >/dev/null 2>&1 || DOCKER="sudo docker"
+# A project of its own: docker-compose.yml names the project "armor", which is the real installation of this machine, and the cleanup removes the volumes.
+COMPOSE="$DOCKER compose -p armor-test-$$"
 FAILED=0
 check() { if [[ "$2" == "$3" ]]; then echo "PASS $1"; else echo "FAIL $1 (got '$2', wanted '$3')"; FAILED=1; fi; }
-cleanup() { ( cd "$W/ARMOR-DEVOPS" 2>/dev/null && $DOCKER compose --profile tls down -v >/dev/null 2>&1 ); $DOCKER run --rm -v "$W:/w" --entrypoint sh eclipse-mosquitto:2 -c 'rm -rf /w/* /w/.[!.]*' >/dev/null 2>&1; rm -rf -- "$W"; }
+cleanup() { ( cd "$W/ARMOR-DEVOPS" 2>/dev/null && $COMPOSE --profile tls down -v >/dev/null 2>&1 ); $DOCKER run --rm -v "$W:/w" --entrypoint sh eclipse-mosquitto:2 -c 'rm -rf /w/* /w/.[!.]*' >/dev/null 2>&1; rm -rf -- "$W"; }
 trap cleanup EXIT
 
 for repo in ARMOR-SERVER ARMOR-STUDIO ARMOR-DEVOPS; do
@@ -24,19 +26,19 @@ cd "$W/ARMOR-DEVOPS"
 
 bash scripts/generate_secrets.sh >/dev/null 2>&1; check "secrets generated" "$?" "0"
 out="$(bash scripts/check-required-env.sh 2>&1 | tail -1)"; check "environment accepted" "$out" "ARMOR_DEVOPS_ENV=PASS"
-$DOCKER compose config --quiet; check "compose config" "$?" "0"
-$DOCKER compose --profile tls config --quiet; check "compose config (tls profile)" "$?" "0"
-$DOCKER compose up -d --build >/dev/null 2>&1; check "compose up" "$?" "0"
+$COMPOSE config --quiet; check "compose config" "$?" "0"
+$COMPOSE --profile tls config --quiet; check "compose config (tls profile)" "$?" "0"
+$COMPOSE up -d --build >/dev/null 2>&1; check "compose up" "$?" "0"
 
 wait_for() { for _ in $(seq 1 40); do [[ "$(curl -s -m 5 -o /dev/null -w '%{http_code}' "$1")" == "200" ]] && return 0; sleep 2; done; return 1; }
 wait_for http://127.0.0.1:18081/ ; check "studio answers" "$?" "0"
 info="$(curl -s -m 8 http://127.0.0.1:18081/api/v1/info)"
 check "studio reaches the server" "$(echo "$info" | grep -c '"service":"armor-server"')" "1"
 sleep 5
-check "broker running" "$($DOCKER compose ps --format '{{.Service}} {{.State}}' | grep -c '^broker running')" "1"
-check "server connected to the broker as armor-server" "$($DOCKER compose logs broker 2>&1 | grep -c "u'armor-server'")" "1"
+check "broker running" "$($COMPOSE ps --format '{{.Service}} {{.State}}' | grep -c '^broker running')" "1"
+check "server connected to the broker as armor-server" "$($COMPOSE logs broker 2>&1 | grep -c "u'armor-server'")" "1"
 
-$DOCKER compose --profile tls up -d >/dev/null 2>&1; check "tls profile up" "$?" "0"
+$COMPOSE --profile tls up -d >/dev/null 2>&1; check "tls profile up" "$?" "0"
 wait_for_tls() { for _ in $(seq 1 30); do [[ "$(curl -sk -m 5 -o /dev/null -w '%{http_code}' https://localhost:8443/)" == "200" ]] && return 0; sleep 2; done; return 1; }
 wait_for_tls; check "https answers" "$?" "0"
 check "https reaches the server" "$(curl -sk -m 8 https://localhost:8443/api/v1/info | grep -c '"service":"armor-server"')" "1"
