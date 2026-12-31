@@ -4,19 +4,18 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
-### Fixed
+## [0.8.0.7] - Safer backup, restore and rollback scripts
 
+### Fixed
 
 - `scripts/test_compose.sh` runs in a Compose project of its own. It used the name of the real installation, so on a machine with ARMOR installed with Docker it recreated its containers and its cleanup deleted its volumes.
 - **The daily backup works next to the network watcher.** Its folder belongs to another user, `tar` failed on it and no archive was verified. The backup service now joins that group, and anything it still cannot read is left out, named in the log and counted (`skipped=N`).
 - **A backup with thousands of files can be restored again:** the restore ended without a message when the listing was long.
 - **"Go back" never picks a release that failed:** a release folder that did not come up is removed (or marked by the installer), and if the one gone back to does not answer, the release that was running is put back.
-
 - **Sample data:** the tests and examples use invented names and addresses.
 - **Tried on the bench:** the broker over TLS, the upgrade rollback, the host firewall and the LAN certificate; the README, the manifest and the pages say so.
 - **What has been proven on real hardware:** the manifest says bench evidence: it works on the CM5 test bench.
 - The test count in the READMEs matches the tests that run now.
-
 
 ## [0.8.0.6] - Persistent speech programs, safer update files, shared workflow up to date and many new tests
 
