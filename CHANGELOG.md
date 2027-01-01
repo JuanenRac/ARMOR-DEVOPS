@@ -6,6 +6,7 @@ All notable changes to this project are documented here.
 
 ### Fixed
 
+- The network watcher can look for a second DHCP server: while that option is on in its `config.json`, the installer gives the service the one capability the DHCP client port asks for.
 - The maintenance and administration helpers read what a caller sends before they answer a refusal, so the caller gets the answer instead of a broken connection.
 
 ### Changed

@@ -870,6 +870,12 @@ fi
 
 if [[ "$WITH_NETWORK" -eq 1 ]]; then
   # It needs `ping` (a raw ICMP socket from the system's own program: CAP_NET_RAW stays, the rest of the capabilities go) and the network, and writes only its own folder.
+  # The look for a second DHCP server listens on the DHCP client port (68), which asks for CAP_NET_BIND_SERVICE: it is given only while that option is on in the watcher's config.json
+  # (run this installer again after changing it).
+  NETWORK_CAPS="CAP_NET_RAW"; NETWORK_AMBIENT=""
+  if grep -Eqs '"rogue_dhcp"[[:space:]]*:[[:space:]]*true' "$PREFIX/data/network-watch/config.json"; then
+    NETWORK_CAPS="CAP_NET_RAW CAP_NET_BIND_SERVICE"; NETWORK_AMBIENT="AmbientCapabilities=CAP_NET_BIND_SERVICE"
+  fi
   cat >/etc/systemd/system/armor-network.service <<EOF
 [Unit]
 Description=A.R.M.O.R. network watcher (it looks at the local network and tells the server; it changes nothing)
@@ -900,7 +906,8 @@ ProtectKernelModules=true
 ProtectControlGroups=true
 LockPersonality=true
 RestrictSUIDSGID=true
-CapabilityBoundingSet=CAP_NET_RAW
+CapabilityBoundingSet=$NETWORK_CAPS
+$NETWORK_AMBIENT
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
 SystemCallArchitectures=native
 $LOW_PRIORITY

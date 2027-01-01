@@ -48,6 +48,14 @@ class InstallUnitsTest(unittest.TestCase):
         hardening = SCRIPT[SCRIPT.index('HARDENING="'):SCRIPT.index('LOW_PRIORITY="')]
         self.assertNotIn("Nice=", hardening)
 
+    def test_the_watcher_may_bind_the_dhcp_port_only_while_that_check_is_on(self):
+        lines = unit("armor-network.service").splitlines()
+        self.assertIn("CapabilityBoundingSet=$NETWORK_CAPS", lines)
+        self.assertIn("$NETWORK_AMBIENT", lines)
+        self.assertIn('NETWORK_CAPS="CAP_NET_RAW"; NETWORK_AMBIENT=""', SCRIPT)
+        before = SCRIPT[:SCRIPT.index('NETWORK_CAPS="CAP_NET_RAW CAP_NET_BIND_SERVICE"')]
+        self.assertIn('"rogue_dhcp"', before.splitlines()[-2])
+
     def test_studio_keeps_the_narrow_view_of_proc(self):
         self.assertNotIn("ProcSubset=all", unit("armor-studio.service").splitlines())
 
