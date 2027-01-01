@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- The figures of the READMEs are brought up to date with the code, in the eight languages.
+
 ## [0.8.0.8] - Bridges limited to their devices, safer updates and backups and hidden passwords
 
 ### Added
