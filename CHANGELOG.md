@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.8.0.8] - Bridges limited to their devices, safer updates and backups and hidden passwords
+
 ### Added
 
 - **The certificate of the broker renews itself.** `armor_mqtt_tls.sh renew`, and a daily timer that `setup` adds from the installed copy (`--no-auto-renew` leaves it out).
