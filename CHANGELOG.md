@@ -20,6 +20,7 @@ All notable changes to this project are documented here.
 ### Fixed
 
 - Passwords in commented or `export`ed settings, around spaces before `=`, or in several logins of one address are now hidden too, and come back intact when the text is saved.
+- Hiding those secrets reads a line once, however long its runs of spaces or addresses are; what is hidden is the same as before.
 - **An update or a second install copies the settings and the data aside first** (`backups-update/`, the 3 newest, root only; `ARMOR_MAINT_PRE_UPDATE_BACKUP=0` turns it off). Going back to the old program did not bring the data back and there was no copy.
 - **A second install that fails puts back** the voice, observation and network programs, the helper scripts and the units, not only `current`.
 - **Going back no longer trusts an empty copy**, and an archive that is refused leaves none behind: "go back" could delete the program that was installed.
