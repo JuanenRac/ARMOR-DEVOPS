@@ -1487,9 +1487,15 @@ exit 0
         job = self.agent.Job("system-check", [("refresh", "x")], label="held")
         self.agent.remember(job)
         try:
-            connection = UnixConnection(socket_path)
-            connection.request("POST", "/v1/system/upgrade", body="{}", headers={"X-Armor-Maint-Token": TOKEN, "Content-Type": "application/json"})
-            self.assertEqual(connection.getresponse().status, 409)
+            for token, status in ((TOKEN, 409), ("x" * 32, 401)):
+                connection = UnixConnection(socket_path)
+                connection.putrequest("POST", "/v1/system/upgrade")
+                for name, value in (("X-Armor-Maint-Token", token), ("Content-Type", "application/json"), ("Content-Length", "2")):
+                    connection.putheader(name, value)
+                connection.endheaders()
+                threading.Event().wait(0.3)   # the refusal is decided before the body arrives
+                connection.send(b"{}")
+                self.assertEqual(connection.getresponse().status, status)
         finally:
             job.finish()
             server.shutdown()
