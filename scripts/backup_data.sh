@@ -88,6 +88,13 @@ BASE="$(basename "$(cd "$DATA_DIR" && pwd)")"
 
 EXCLUDES=(--exclude="$BASE/*.tmp")
 [[ "$WITH_MEDIA" -eq 1 ]] || EXCLUDES+=(--exclude="$BASE/media")
+# The settings are read where they are, not copied first (keeping their owners would need more rights than the unit of the backup has), and are named armor-etc/ in the archive.
+ETC_PARENT=""; ETC_BASE=""
+if [[ -n "$ETC_DIR" ]]; then
+  ETC_PARENT="$(cd "$ETC_DIR/.." && pwd)"; ETC_BASE="$(basename "$(cd "$ETC_DIR" && pwd)")"
+  [[ "$ETC_BASE" != "$BASE" && "$ETC_BASE" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "--etc-dir needs a folder name of its own, of letters, digits, _ and -" >&2; exit 2; }
+  EXCLUDES+=(--exclude="$ETC_BASE/$(basename "$PASS_FILE")" --transform="flags=r;s,^$ETC_BASE\(/\|\$\),armor-etc\1,")
+fi
 
 # What this user cannot read (the folder of a service with a user of its own, a file only root opens) is left out and named: tar would fail on it, and no backup would be verified.
 SKIPPED=0
@@ -115,12 +122,7 @@ if [[ "${#VOLUMES[@]}" -gt 0 ]]; then
   done
 fi
 VOLUME_ARGS=(); [[ "${#VOLUMES[@]}" -eq 0 ]] || VOLUME_ARGS=(-C "$STAGE" armor-volumes)
-if [[ -n "$ETC_DIR" ]]; then
-  if [[ -z "$STAGE" ]]; then STAGE="$(mktemp -d)"; trap 'rm -rf -- "$STAGE"' EXIT; fi
-  cp -a -- "$ETC_DIR" "$STAGE/armor-etc" || { echo "the settings could not be read (nothing was backed up)" >&2; exit 1; }
-  rm -f -- "$STAGE/armor-etc/$(basename "$PASS_FILE")"
-  VOLUME_ARGS+=(-C "$STAGE" armor-etc)
-fi
+[[ -z "$ETC_DIR" ]] || VOLUME_ARGS+=(-C "$ETC_PARENT" "$ETC_BASE")
 # The services are running while their data is read: tar ends with 1 when a file grew or went away meanwhile. That is a warning; the archive is still checked below. Anything else is a failure.
 set +e
 tar -C "$PARENT" -czf - "${EXCLUDES[@]}" "$BASE" "${VOLUME_ARGS[@]+"${VOLUME_ARGS[@]}"}" | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass "file:$PASS_PATH" -out "$TARGET"
