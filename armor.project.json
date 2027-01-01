@@ -2,7 +2,7 @@
   "schema_version": "1.0",
   "ecosystem": "A.R.M.O.R.",
   "name": "ARMOR-DEVOPS",
-  "version": "0.8.0.7",
+  "version": "0.8.0.8",
   "role": "Repeatable deployment and operations",
   "stack": "Docker Compose / Bash / YAML",
   "technologies": [
@@ -18,7 +18,7 @@
   "evidence_record": "Works on the maintainer's CM5 test bench: the installer, the updates of the components, the broker over TLS, the upgrade rollback, the host firewall and the LAN certificate.",
   "family": "Operations",
   "parent": "ARMOR-SERVER",
-  "native_version": "0.8.0.7",
+  "native_version": "0.8.0.8",
   "build": "docker compose config",
   "notes": "Compose validates the initial service topology; credentials and production network identifiers are externalized."
 }
