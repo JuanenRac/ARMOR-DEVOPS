@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- The maintenance and administration helpers read what a caller sends before they answer a refusal, so the caller gets the answer instead of a broken connection.
+
 ### Changed
 
 - The figures of the READMEs are brought up to date with the code, in the eight languages.

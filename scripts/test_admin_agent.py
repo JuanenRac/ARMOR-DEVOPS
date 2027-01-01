@@ -93,10 +93,7 @@ class AgentTest(unittest.TestCase):
         if token is not None:
             headers["X-Armor-Admin-Token"] = token
         headers.update(extra or {})
-        try:
-            connection.request(method, path, json.dumps(body) if body is not None else None, headers)
-        except (BrokenPipeError, ConnectionResetError):
-            pass      # the agent answered a refusal and closed before it read the body: the answer is already there to be read
+        connection.request(method, path, json.dumps(body) if body is not None else None, headers)
         response = connection.getresponse()
         data = json.loads(response.read().decode("utf-8"))
         connection.close()
@@ -105,6 +102,14 @@ class AgentTest(unittest.TestCase):
     def test_refuses_without_the_token(self) -> None:
         self.assertEqual(self.call("GET", "/v1/services", token=None)[0], 401)
         self.assertEqual(self.call("GET", "/v1/services", token="x" * 32)[0], 401)
+        connection = UnixConnection(self.sock)
+        connection.putrequest("PUT", "/v1/files/server.env")
+        connection.putheader("Content-Length", "2")
+        connection.endheaders()
+        threading.Event().wait(0.3)   # the refusal is decided before the body arrives: sending it must not fail
+        connection.send(b"{}")
+        self.assertEqual(connection.getresponse().status, 401)
+        connection.close()
 
     def test_lists_the_services_and_knows_the_extra_one_only_when_its_name_is_valid(self) -> None:
         status, data = self.call("GET", "/v1/services")

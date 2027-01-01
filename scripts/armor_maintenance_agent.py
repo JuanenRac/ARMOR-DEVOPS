@@ -2278,6 +2278,10 @@ def recover_bundle() -> None:
         print(f"armor-maintenance: could not look at the last update from a file: {type(error).__name__}", file=sys.stderr, flush=True)
 
 
+MAX_DRAIN_BYTES = 1024 * 1024   # of a body that is refused: read and thrown away before the answer
+DRAIN_SECONDS = 5
+
+
 class Handler(http.server.BaseHTTPRequestHandler):
     server_version = "armor-maint"
     token = ""
@@ -2288,7 +2292,26 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def address_string(self) -> str:
         return "unix"
 
+    body_read = False
+
+    def drain(self) -> None:
+        """Read what was sent and not asked for yet: closing with it unread breaks the caller's send, and the answer can be lost."""
+        if self.body_read:
+            return
+        self.body_read = True
+        try:
+            left = min(int(self.headers.get("Content-Length") or 0), MAX_DRAIN_BYTES)
+            self.connection.settimeout(DRAIN_SECONDS)
+            while left > 0:
+                chunk = self.rfile.read1(min(left, 65536))
+                if not chunk:
+                    break
+                left -= len(chunk)
+        except (OSError, ValueError):
+            pass
+
     def reply(self, status: int, body: object) -> None:
+        self.drain()
         payload = json.dumps(body).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
@@ -2307,6 +2330,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if length > 64 * 1024:
             raise Refused(413, "body_too_large")
         raw = self.rfile.read(length) if length else b"{}"
+        self.body_read = True
         try:
             data = json.loads(raw.decode("utf-8") or "{}")
         except ValueError as error:
