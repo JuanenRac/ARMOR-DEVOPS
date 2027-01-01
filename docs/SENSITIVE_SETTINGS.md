@@ -2,12 +2,12 @@
 
 The maintenance helper (`scripts/armor_maintenance_agent.py`) listens on a Unix socket that the group `armor` can open and wants a token. Every service of that group can read the token, so for what changes the machine two more checks can be switched on. Both are **off until the administrator writes them** in `armor.maint.env`, so an update never locks anybody out.
 
-The calls they protect: `POST /v1/console/run`, `POST /v1/system/reboot`, `POST /v1/system/upgrade`, `POST /v1/system/auto-updates`, `POST /v1/staging`, `POST /v1/remote/wireguard/setup`, `POST /v1/remote/ddns/setup` and `POST /v1/updater/apply`. Reading and the updates of the programs are not affected.
+The calls they protect: `POST /v1/console/run`, `POST /v1/system/reboot`, `POST /v1/system/upgrade`, `POST /v1/system/auto-updates`, `POST /v1/staging`, `POST /v1/remote/wireguard/setup`, `POST /v1/remote/ddns/setup`, `POST /v1/updater/apply` and `POST /v1/bundle/install` (an update from a signed file). Reading and the updates of the programs are not affected.
 
 | Setting | What it does |
 |---|---|
 | `ARMOR_MAINT_PEER_UIDS=998,0` | The kernel tells the helper the user number of the process on the other end of the socket (`SO_PEERCRED`); a user that is not in the list gets `403 peer_not_allowed`. Empty: not checked. |
-| `ARMOR_MAINT_SENSITIVE_EXTENDED` (default `0`) | With `1` the two checks above also guard the WireGuard peers (adding one, reading its configuration, which holds its private key, removing it), the forced refresh of the DDNS name, the rollback of a program and an update that asks for `force`. Off by default so that an update of the helper locks nobody out. |
+| `ARMOR_MAINT_SENSITIVE_EXTENDED` (default `0`) | With `1` the two checks above also guard the WireGuard peers (adding one, reading its configuration, which holds its private key, removing it), the forced refresh of the DDNS name, removing the DDNS name, the rollback of a program and an update that asks for `force`. Off by default so that an update of the helper locks nobody out. |
 | `ARMOR_MAINT_TOTP_FILE` (default `<prefix>/etc/maint.totp`) | When the file exists, a sensitive call must bring a current six-digit code in the header `X-Armor-Maint-Totp` (`401 totp_required`, `401 totp_invalid`). A code is good once. |
 | `ARMOR_MAINT_TOTP_LOCKOUT` (default `1`; `0` turns it off), `ARMOR_MAINT_TOTP_FAILURES` (default `5`), `ARMOR_MAINT_TOTP_LOCK_S` (default `30`), `ARMOR_MAINT_TOTP_LOCK_MAX_S` (default `3600`) | After that many wrong codes in a row the helper (and the admin agent, which shares the file and these settings) answers `429 totp_locked` without looking at any code for `LOCK_S` seconds; every further wrong code doubles the wait up to `LOCK_MAX_S`, and a right code clears the count. A call with no code does not count. Without the lock a process of the group `armor` that holds the token could try thousands of codes a second. |
 

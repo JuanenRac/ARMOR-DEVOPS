@@ -385,10 +385,17 @@ if run narrow-solar-acl 'Bad Node' >/dev/null 2>&1; then fail "narrow-solar-acl 
 # A screen node is removed like any other.
 run remove hmi-node-h1 >/dev/null || fail "a screen node cannot be removed"
 if grep -q '^user hmi-node-h1$' "$ACL"; then fail "removing the screen node left it there"; fi
-# A bridge may write every device of the house until it is narrowed to its own; only its block changes, and `all` gives the wide line back.
+# A new bridge is born limited to a declared list of devices, or to its own name; only its block changes later, and `all` gives the wide line only on purpose.
 run add bridge zigbee >/dev/null
+[[ "$(block bridge-zigbee | grep '^topic')" == 'topic readwrite armor/device/zigbee/#' ]] || fail "a new bridge with no list is not limited to its own name: $(block bridge-zigbee)"
+run add bridge listed porch attic >/dev/null
+[[ "$(block bridge-listed | grep '^topic')" == $'topic readwrite armor/device/porch/#\ntopic readwrite armor/device/attic/#' ]] || fail "a new bridge does not have exactly the declared list: $(block bridge-listed)"
+BEFORE="$(cat "$ACL")"
+if run add bridge wide all >/dev/null 2>&1; then fail "add bridge took the whole house"; fi
+if run add bridge bad porch 'Bad Name' >/dev/null 2>&1; then fail "add bridge took a bad device name"; fi
+[[ "$(cat "$ACL")" == "$BEFORE" ]] || fail "a refused add bridge changed the ACL"
 run add bridge shelly >/dev/null
-grep -qx 'topic readwrite armor/device/#' <<<"$(block bridge-zigbee)" || fail "a new bridge does not have the wide line"
+run bridge-scope shelly all >/dev/null
 run bridge-scope zigbee porch garage >/dev/null || fail "bridge-scope was refused"
 NARROW="$(block bridge-zigbee)"
 grep -qx 'topic readwrite armor/device/porch/#' <<<"$NARROW" || fail "the bridge lost a device of its own"

@@ -21,7 +21,7 @@ sudo systemctl start armor-server
 
 ## 更新前のコピー
 
-* 更新やインストーラーの再実行がプログラムを変える前に、`etc/` と `data/`(録画を除く)を `backups-update/` にコピーします。読めるのは root だけで、**暗号化されていません**。
+* 更新やインストーラーの再実行がプログラムを変える前に、`etc/` と `data/`(録画を除く)を `backups-update/` にコピーします。読めるのは root だけで、**暗号化されていません**。これは意図的に暗号化していません。`backups/before-own-users-*`（各サービスに専用ユーザーを割り当てるときに作成）も同様で、読めるのは root だけです。
 * 新しい 3 個を残します。`etc/armor.maint.env` の `ARMOR_MAINT_PRE_UPDATE_BACKUP=N` で数を変えます。`0` で無効になります。コピーできない場合は何も更新しません。
 * 古いプログラムに戻しても、データは**自動では**戻りません。サービスを止め、アーカイブを空のフォルダーに展開して、必要なものをコピーしてください。
 
@@ -29,11 +29,12 @@ sudo systemctl start armor-server
 
 サーバーを戻すとサーバーだけが、Studio を戻すと Studio だけが変わります。インストーラーの再実行が失敗した場合は、置き換えた他のプログラムとユニットも元に戻ります。
 
-## ブリッジの範囲を絞る
+## ブリッジ
 
-新しいブリッジは家中のすべての機器に書き込めます。次の指定で自分の機器だけに制限します。`all` で広い権限に戻ります。
+新しいブリッジは、指定した機器にだけアクセスできます（指定がなければ `armor/device/<ブリッジ名>/#` のみ）。コンソールから追加した場合も同じです。`bridge-scope` で一覧を変更します。`all` は家中のすべての機器を許可するもので、意図して指定した場合に限ります。既存のブリッジの権限は変わりません。
 
 ```bash
+sudo /opt/armor/bin/mqtt_identity.sh add bridge zigbee porch garage
 sudo /opt/armor/bin/mqtt_identity.sh bridge-scope zigbee porch garage
 sudo /opt/armor/bin/mqtt_identity.sh bridge-scope zigbee all
 ```

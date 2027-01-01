@@ -170,6 +170,21 @@ class GuardTests(unittest.TestCase):
         for method, parts in (("GET", ["remote"]), ("GET", ["remote", "wireguard", "peers"]), ("GET", ["overview"]), ("POST", ["updates"]), ("GET", ["updates", "x", "rollback"])):
             agent.guard_sensitive(method, parts, (1, 1000, 1000), "")   # reading and the plain update are not on the extended list
 
+    def test_removing_the_dynamic_dns_name_asks_for_a_code_with_the_extended_list(self):
+        self.file.write_text(RFC_VECTOR_KEY + "\n", encoding="ascii")
+        agent.guard_sensitive("POST", ["remote", "ddns", "remove"], None, "")          # off: as before
+        os.environ["ARMOR_MAINT_SENSITIVE_EXTENDED"] = "1"
+        self.addCleanup(os.environ.pop, "ARMOR_MAINT_SENSITIVE_EXTENDED", None)
+        with self.assertRaises(agent.Refused) as caught:
+            agent.guard_sensitive("POST", ["remote", "ddns", "remove"], None, "")
+        self.assertEqual((caught.exception.status, caught.exception.code), (401, "totp_required"))
+
+    def test_the_guide_names_every_route_that_always_asks(self):
+        guide = (HERE.parent / "docs" / "SENSITIVE_SETTINGS.md").read_text(encoding="utf-8")
+        for method, parts in agent.SENSITIVE_ROUTES:
+            self.assertIn(f"`{method} /v1/{'/'.join(parts)}`", guide)
+        self.assertIn("removing the DDNS name", guide)
+
     def test_every_sensitive_route_is_one_the_helper_serves(self):
         source = (HERE / "armor_maintenance_agent.py").read_text(encoding="utf-8")
         for method, parts in agent.SENSITIVE_ROUTES:

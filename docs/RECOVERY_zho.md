@@ -21,7 +21,7 @@ sudo systemctl start armor-server
 
 ## 更新前的副本
 
-* 在更新或再次运行安装脚本改动程序之前,`etc/` 和 `data/`(不含录像)会复制到 `backups-update/`。只有 root 能读;它**未加密**。
+* 在更新或再次运行安装脚本改动程序之前,`etc/` 和 `data/`(不含录像)会复制到 `backups-update/`。只有 root 能读;它**未加密**。它有意不加密，`backups/before-own-users-*`（在各服务改用独立用户时生成）也一样：只有 root 能读取。
 * 保留最新的 3 个。在 `etc/armor.maint.env` 中用 `ARMOR_MAINT_PRE_UPDATE_BACKUP=N` 修改数量;`0` 关闭。无法生成副本时不做任何更新。
 * 回退到旧程序**不会**自动恢复数据。如需恢复,请停止服务,把归档解包到空目录,再复制需要的内容。
 
@@ -29,11 +29,12 @@ sudo systemctl start armor-server
 
 回退服务器只改变服务器,回退 Studio 只改变 Studio。再次运行安装脚本失败时,也会恢复它替换过的其他程序和单元。
 
-## 限制网桥范围
+## 网桥
 
-新网桥可以写入家中所有设备。下面的命令把它限制到自己的设备;`all` 恢复完全访问。
+新网桥只能访问为它声明的设备（未声明时只能访问 `armor/device/<网桥名>/#`），从控制台添加时也是如此。`bridge-scope` 修改列表；`all` 授予家中所有设备，仅在明确需要时使用。已有的网桥保留原有权限。
 
 ```bash
+sudo /opt/armor/bin/mqtt_identity.sh add bridge zigbee porch garage
 sudo /opt/armor/bin/mqtt_identity.sh bridge-scope zigbee porch garage
 sudo /opt/armor/bin/mqtt_identity.sh bridge-scope zigbee all
 ```

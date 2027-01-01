@@ -124,6 +124,8 @@ topic readwrite armor/device/#
 # user device-kitchen
 # topic readwrite armor/device/kitchen/#
 
-# A bridge to many devices (Zigbee2MQTT with base_topic armor/device, a Shelly gateway) needs all of them.
+# A bridge to many devices (Zigbee2MQTT with base_topic armor/device, a Shelly gateway) is given only the topics of the devices declared for it
+# (`mqtt_identity.sh add bridge zigbee porch garage`).
 # user bridge-zigbee
-# topic readwrite armor/device/#
+# topic readwrite armor/device/porch/#
+# topic readwrite armor/device/garage/#
