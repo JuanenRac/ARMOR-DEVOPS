@@ -21,7 +21,7 @@ sudo systemctl start armor-server
 
 ## La copia fatta prima di un aggiornamento
 
-* Prima che un aggiornamento o una seconda esecuzione dell'installer cambi un programma, `etc/` e `data/` (senza registrazioni) vengono copiati in `backups-update/`. La legge solo root; **non è cifrata**.
+* Prima che un aggiornamento o una seconda esecuzione dell'installer cambi un programma, `etc/` e `data/` (senza registrazioni) vengono copiati in `backups-update/`. La legge solo root; **non è cifrata**. Resta non cifrata di proposito, come `backups/before-own-users-*` (creata quando i servizi ricevono utenti propri): solo root può leggerle.
 * Restano le 3 più recenti. `ARMOR_MAINT_PRE_UPDATE_BACKUP=N` in `etc/armor.maint.env` cambia il numero; `0` disattiva la copia. Se la copia non si può fare, non si aggiorna nulla.
 * Tornare al programma precedente **non** riporta da solo i dati. Per recuperarli, ferma i servizi, estrai l'archivio in una cartella vuota e ricopia ciò che serve.
 
@@ -29,11 +29,12 @@ sudo systemctl start armor-server
 
 Il ritorno indietro del server cambia solo il server, quello di Studio solo Studio. Una seconda esecuzione dell'installer che fallisce rimette anche gli altri programmi e le unit che aveva sostituito.
 
-## Limitare un ponte
+## Ponti
 
-Un ponte nuovo può scrivere su tutti i dispositivi della casa. Questo lo limita ai suoi; `all` restituisce l'accesso ampio.
+Un nuovo ponte raggiunge solo i dispositivi dichiarati per esso (senza dichiarazione, solo `armor/device/<il suo nome>/#`), anche quando viene aggiunto dalla console. `bridge-scope` cambia l'elenco; `all` dà tutti i dispositivi della casa, solo di proposito. I ponti già esistenti conservano il loro accesso.
 
 ```bash
+sudo /opt/armor/bin/mqtt_identity.sh add bridge zigbee porch garage
 sudo /opt/armor/bin/mqtt_identity.sh bridge-scope zigbee porch garage
 sudo /opt/armor/bin/mqtt_identity.sh bridge-scope zigbee all
 ```

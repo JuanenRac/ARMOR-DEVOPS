@@ -94,7 +94,7 @@
     "bridge": {
       "user": "bridge-{name}",
       "topics": [
-        "topic readwrite armor/device/#"
+        "topic readwrite armor/device/{name}/#"
       ]
     },
     "consumer": {

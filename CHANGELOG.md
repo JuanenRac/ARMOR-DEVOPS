@@ -11,6 +11,8 @@ All notable changes to this project are documented here.
 - **The daily backup can carry the settings** (`--backup-settings on`, off unless given): secrets, broker accounts and certificate authorities, made as root into `backups-settings/`. `backup_data.sh --etc-dir` and `restore_data.sh --etc-to`.
 - `--backup-keep N` (14 unless given) and `--backup-copy-to DIR` for the daily backup. An installation that already has one keeps 14 archives from its next install on.
 - `mqtt_identity.sh bridge-scope NAME DEVICE...|all` narrows a bridge to its own devices.
+- **A new bridge is limited to a declared list** (`mqtt_identity.sh add bridge NAME DEVICE...`); with no device it reaches only `armor/device/NAME/#`, also when it is added from the console. Every device of the house is given only on purpose (`bridge-scope NAME all`). Bridges that already exist keep their access.
+- With `ARMOR_MAINT_SENSITIVE_EXTENDED=1`, removing the dynamic DNS name asks for the same checks as the other sensitive calls, and the guide of those calls now names the update from a signed file. The console of this version of the family must send the code; an older one cannot remove the name with that setting on.
 - The administration helper lists the daily backup among the services and says whether the broker keeps its accounts in the dynamic-security plugin.
 - The guide [Backups, restoring and going back](docs/RECOVERY.md) in eight languages.
 - The systemd bench installs every optional service, runs the backup and flips the switch of the host firewall.

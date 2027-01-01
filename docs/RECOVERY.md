@@ -21,7 +21,7 @@ sudo systemctl start armor-server
 
 ## The copy made before an update
 
-* Before an update or a second run of the installer changes a program, `etc/` and `data/` (without recordings) are copied to `backups-update/`. Only root reads it; it is **not encrypted**.
+* Before an update or a second run of the installer changes a program, `etc/` and `data/` (without recordings) are copied to `backups-update/`. Only root reads it; it is **not encrypted**. It is left unencrypted on purpose, and so is `backups/before-own-users-*` (made when the services get users of their own): only root can read them.
 * The 3 newest are kept. `ARMOR_MAINT_PRE_UPDATE_BACKUP=N` in `etc/armor.maint.env` changes the number; `0` turns the copy off. When the copy cannot be made, nothing is updated.
 * Going back to the old program does **not** bring the data back by itself. To recover it, stop the services, unpack the archive into an empty folder and copy back what you need.
 
@@ -29,11 +29,12 @@ sudo systemctl start armor-server
 
 "Go back" for the server changes only the server, and for Studio only Studio. A second run of the installer that fails also puts back the other programs and the units it had replaced.
 
-## Narrowing a bridge
+## Bridges
 
-A new bridge may write every device of the house. This limits it to its own; `all` gives the wide access back.
+A new bridge only reaches the devices declared for it (with none declared, only `armor/device/<its name>/#`), also when it is added from the console. `bridge-scope` changes the list; `all` gives every device of the house, only on purpose. Bridges that already existed keep their access.
 
 ```bash
+sudo /opt/armor/bin/mqtt_identity.sh add bridge zigbee porch garage
 sudo /opt/armor/bin/mqtt_identity.sh bridge-scope zigbee porch garage
 sudo /opt/armor/bin/mqtt_identity.sh bridge-scope zigbee all
 ```

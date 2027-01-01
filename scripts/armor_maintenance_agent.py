@@ -2092,7 +2092,7 @@ def updater_apply(data: dict[str, object]) -> Job:
 # nothing is locked out by an update of this file:
 #   ARMOR_MAINT_PEER_UIDS=998,0   the user numbers the kernel reports for the process on the other end of the socket (SO_PEERCRED); any other user is refused (403 peer_not_allowed)
 #   ARMOR_MAINT_SENSITIVE_EXTENDED=1  the same two checks also guard the WireGuard peers (add, read the configuration with its private key, remove), the forced refresh of the DDNS
-#                                 name, the rollback of a program and an update asked with force (off by default)
+#                                 name and its removal, the rollback of a program and an update asked with force (off by default)
 #   ARMOR_MAINT_TOTP_FILE=...     the file with the base32 secret of the administrator's authenticator (made by `--totp-enroll`, mode 0600); when it exists, a sensitive call
 #                                 must bring a current six-digit code in X-Armor-Maint-Totp (401 totp_required / totp_invalid); a code is good once (no replay)
 SENSITIVE_ROUTES = {
@@ -2107,12 +2107,12 @@ def sensitive_extended() -> bool:
 
 def is_sensitive(method: str, parts: list[str], forced: bool = False) -> bool:
     """Whether a call is one of the sensitive ones: the fixed list, and with ARMOR_MAINT_SENSITIVE_EXTENDED=1 also the WireGuard peers (adding one, reading its configuration, which holds
-    its private key, removing it), the forced refresh of the dynamic DNS name, the rollback of a program and an update that asks to be forced (`force: true`, which is why the body is read first)."""
+    its private key, removing it), the forced refresh of the dynamic DNS name and its removal (which leaves the house without its name), the rollback of a program and an update that asks to be forced (`force: true`, which is why the body is read first)."""
     if (method, tuple(parts)) in SENSITIVE_ROUTES:
         return True
     if not sensitive_extended():
         return False
-    if method == "POST" and parts in (["remote", "wireguard", "peers"], ["remote", "ddns", "update"]):
+    if method == "POST" and parts in (["remote", "wireguard", "peers"], ["remote", "ddns", "update"], ["remote", "ddns", "remove"]):
         return True
     if method == "GET" and len(parts) == 4 and parts[:3] == ["remote", "wireguard", "peers"]:
         return True

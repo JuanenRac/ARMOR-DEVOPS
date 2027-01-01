@@ -21,7 +21,7 @@ sudo systemctl start armor-server
 
 ## La copie faite avant une mise à jour
 
-* Avant qu'une mise à jour ou une nouvelle exécution de l'installeur ne change un programme, `etc/` et `data/` (sans les enregistrements) sont copiés dans `backups-update/`. Seul root la lit ; elle n'est **pas chiffrée**.
+* Avant qu'une mise à jour ou une nouvelle exécution de l'installeur ne change un programme, `etc/` et `data/` (sans les enregistrements) sont copiés dans `backups-update/`. Seul root la lit ; elle n'est **pas chiffrée**. Elle reste volontairement non chiffrée, comme `backups/before-own-users-*` (faite quand les services reçoivent leurs propres utilisateurs) : seul root peut les lire.
 * Les 3 plus récentes sont gardées. `ARMOR_MAINT_PRE_UPDATE_BACKUP=N` dans `etc/armor.maint.env` change ce nombre ; `0` désactive la copie. Si la copie est impossible, rien n'est mis à jour.
 * Revenir à l'ancien programme ne ramène **pas** les données tout seul. Pour les récupérer, arrêtez les services, décompressez l'archive dans un dossier vide et recopiez ce qu'il vous faut.
 
@@ -29,11 +29,12 @@ sudo systemctl start armor-server
 
 Le retour en arrière du serveur ne change que le serveur, et celui de Studio que Studio. Une nouvelle exécution de l'installeur qui échoue remet aussi en place les autres programmes et les unités remplacés.
 
-## Restreindre un pont
+## Passerelles
 
-Un nouveau pont peut écrire sur tous les appareils de la maison. Ceci le limite aux siens ; `all` rend l'accès large.
+Une nouvelle passerelle n'atteint que les appareils déclarés pour elle (sans déclaration, seulement `armor/device/<son nom>/#`), y compris quand elle est ajoutée depuis la console. `bridge-scope` change la liste ; `all` donne tous les appareils de la maison, uniquement de façon volontaire. Les passerelles existantes gardent leur accès.
 
 ```bash
+sudo /opt/armor/bin/mqtt_identity.sh add bridge zigbee porch garage
 sudo /opt/armor/bin/mqtt_identity.sh bridge-scope zigbee porch garage
 sudo /opt/armor/bin/mqtt_identity.sh bridge-scope zigbee all
 ```

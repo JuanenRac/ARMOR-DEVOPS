@@ -15,8 +15,8 @@
 #   sudo mqtt_identity.sh alarm-state-relay on   # lets the server publish again, signed, the state of the alarm panels (the option "alarm state signature"; off again with `off`): NOT part of any install
 #   sudo mqtt_identity.sh add consumer siren   # an alarm consumer: reads armor/server/alert only
 #   sudo mqtt_identity.sh add device kitchen   # one smart device (a plug, a sensor): reads and writes armor/device/kitchen/# only
-#   sudo mqtt_identity.sh add bridge zigbee    # a bridge to many devices (Zigbee2MQTT, a Shelly gateway): all of armor/device/#
-#   sudo mqtt_identity.sh bridge-scope zigbee porch garage  # narrows an existing bridge to these devices (armor/device/<name>/# for each), instead of every device of the house; `all` gives the wide line back
+#   sudo mqtt_identity.sh add bridge zigbee porch garage  # a bridge to many devices (Zigbee2MQTT, a Shelly gateway): only the topics of the declared devices; with no device, only armor/device/zigbee/#
+#   sudo mqtt_identity.sh bridge-scope zigbee porch garage  # changes the declared list of an existing bridge (armor/device/<name>/# for each); `all` gives every device of the house, on purpose
 #   sudo mqtt_identity.sh upgrade-node north-1 # an existing field node: also let it write armor/node/north-1/info (where its panel is) use armor/device/north-1/# (its mapped pins) and write armor/solar/north-1/+/state and .../maintenance/result (inverters and batteries it reads)
 #   sudo mqtt_identity.sh port-settings solar-1 on   # lets the server change the settings of the battery ports of that solar node (chemistry, cell limits; nothing reaches a battery), off again with `off`: NOT part of any install
 #   sudo mqtt_identity.sh battery-service solar-1 on  # lets the server order the service mode (a battery module is taken away, replaced or added; nothing reaches a battery) of that solar node, off again with `off`: NOT part of any install
@@ -135,7 +135,7 @@ role_lines() {
       echo "topic readwrite armor/device/$NAME/#"
       ;;
     bridge)
-      echo "topic readwrite armor/device/#"
+      echo "topic readwrite armor/device/$NAME/#"
       ;;
     consumer)
       echo "topic read armor/server/alert"
@@ -144,7 +144,7 @@ role_lines() {
 }
 # END GENERATED
 
-usage() { echo "Usage: mqtt_identity.sh add node ID | add solar-node ID | add electrical-node ID | add network-node ID | add alarm-node ID | add hmi-node ID | add consumer NAME | add device NAME | add bridge NAME | upgrade-node NODE_ID | health-report ROLE NODE_ID | alarm-policy NODE_ID | node-control ROLE NODE_ID | electrical-switching NODE_ID on|off | alarm-commands NODE_ID on|off | alarm-z2m-state NODE_ID on|off [TOPIC] | electrical-relays NODE_ID on|off | alarm-relays NODE_ID on|off | battery-write NODE_ID on|off | port-settings NODE_ID on|off | battery-service NODE_ID on|off | narrow-solar-acl NODE_ID | bridge-scope NAME DEVICE...|all | alarm-state-relay on|off | ha-discovery on|off [PREFIX] | remove USER" >&2; exit 2; }
+usage() { echo "Usage: mqtt_identity.sh add node ID | add solar-node ID | add electrical-node ID | add network-node ID | add alarm-node ID | add hmi-node ID | add consumer NAME | add device NAME | add bridge NAME [DEVICE...] | upgrade-node NODE_ID | health-report ROLE NODE_ID | alarm-policy NODE_ID | node-control ROLE NODE_ID | electrical-switching NODE_ID on|off | alarm-commands NODE_ID on|off | alarm-z2m-state NODE_ID on|off [TOPIC] | electrical-relays NODE_ID on|off | alarm-relays NODE_ID on|off | battery-write NODE_ID on|off | port-settings NODE_ID on|off | battery-service NODE_ID on|off | narrow-solar-acl NODE_ID | bridge-scope NAME DEVICE...|all | alarm-state-relay on|off | ha-discovery on|off [PREFIX] | remove USER" >&2; exit 2; }
 ACTION="${1:-}"
 # Removes one line from the block of ONE identity ("user NAME" up to the next blank line), never from the others: the same line (topic readwrite armor/device/garage/#) can be in the
 # blocks of a device and of a node with the same name.
@@ -157,12 +157,21 @@ case "$ACTION" in
     [[ "$NAME" =~ ^[a-z0-9][a-z0-9_-]{0,63}$ ]] || { echo "the name must match ^[a-z0-9][a-z0-9_-]{0,63}\$" >&2; exit 2; }
     USER_NAME="$(role_user "$ROLE" "$NAME")" || usage
     if grep -qx "user $USER_NAME" "$MQ/acl"; then echo "$USER_NAME already exists; remove it first to change its password" >&2; exit 1; fi
+    # A bridge is born limited to a declared list: the topics of the devices given after its name, or only its own name when none is given. Checked before anything is written.
+    LINES="$(role_lines "$ROLE" "$NAME")"
+    if [[ "$ROLE" == "bridge" && "$#" -gt 3 ]]; then
+      LINES=""
+      for DEVICE in "${@:4}"; do
+        [[ "$DEVICE" =~ ^[a-z0-9][a-z0-9_-]{0,63}$ && "$DEVICE" != "all" ]] || { echo "a device name must match ^[a-z0-9][a-z0-9_-]{0,63}\$ (the whole house is only given on purpose, with bridge-scope $NAME all)" >&2; exit 2; }
+        LINES="$LINES${LINES:+$'\n'}topic readwrite armor/device/$DEVICE/#"
+      done
+    fi
     PASSWORD="$(head -c 48 /dev/urandom | base64 | tr -d '\n=+/' | head -c 32)"
     mosquitto_passwd -b "$MQ/passwd" "$USER_NAME" "$PASSWORD" >/dev/null
     {
       echo
       echo "user $USER_NAME"
-      role_lines "$ROLE" "$NAME"
+      echo "$LINES"
     } >>"$MQ/acl"
     chown root:armor "$MQ/passwd" "$MQ/acl"; chmod 0640 "$MQ/passwd" "$MQ/acl"
     reload_broker
@@ -216,7 +225,7 @@ case "$ACTION" in
     fi
     ;;
   bridge-scope)
-    # A bridge may write every device of the house, node relays and zones included. This narrows one to a list of devices (idempotent; the previous ACL is kept; `all` gives the wide line back).
+    # Changes the declared list of one bridge (idempotent; the previous ACL is kept). `all` gives every device of the house, node relays and zones included: only on purpose.
     NAME="${2:-}"; USER_NAME="bridge-$NAME"
     [[ "$NAME" =~ ^[a-z0-9][a-z0-9_-]{0,63}$ && $# -ge 3 ]] || usage
     shift 2
