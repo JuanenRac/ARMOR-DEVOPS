@@ -18,6 +18,7 @@ sudo scripts/armor_mqtt_tls.sh status
 * The **private key of the authority** is made on the machine and stays in `etc/mqtt-ca` (folder `0700`, key `0600`, root only). It is never in a repository, never next to the broker and never leaves the machine. The broker gets only its own key.
 * The broker is restarted by `setup` (a new listener needs a restart): the nodes reconnect in a few seconds. The plain port is not touched.
 * Running `setup` again changes nothing that is still good. It makes a **new broker certificate with the same authority** when the addresses change or less than 30 days are left (the broker certificate lasts two years). Because the authority is the same, **the nodes do not have to be touched**. The authority lasts ten years.
+* `setup` run from the installed copy (`/opt/armor/bin/armor_mqtt_tls.sh`) also adds a daily timer that runs `renew`: it makes a new broker certificate by itself when less than 30 days are left. `--no-auto-renew` leaves it out or takes it away.
 * If the host firewall of this repository is used, it only knows the plain port: allow `8883/tcp` from the field network yourself.
 
 ## 2. In each node

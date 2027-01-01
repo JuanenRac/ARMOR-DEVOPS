@@ -725,6 +725,8 @@ def _run(agent: Any, job: Any, manifest: dict[str, Any], wanted: list[dict[str, 
     try:
         journal["before"] = healthy_now(agent)
         save()
+        if any(agent.COMPONENTS[row["component"]]["kind"] != "scripts" for row in wanted):
+            agent.copy_data_before_update(job)
         for row in wanted:
             component = row["component"]
             scoped = agent.ScopedJob(job, f"{component}.")
@@ -762,7 +764,7 @@ def _run(agent: Any, job: Any, manifest: dict[str, Any], wanted: list[dict[str, 
                 raise _Failure("unhealthy", ", ".join(bad))
             job.step("health", "done")
         if any(entry["component"] == "devops" for entry in entries):
-            journal.update({"phase": "restarting_helper", "at": int(time.time())})
+            journal.update({"phase": "restarting_helper", "at": int(time.time()), "boot": boot_id()})
             report["state"] = "restarting_helper"
             save()
             command = _watcher_command(agent, entries)
@@ -860,6 +862,14 @@ def install(agent: Any, data: dict[str, Any]) -> Any:
 
 # ---- a run that was cut, and the watch over the restart of the helper -------------------------------------------------------------------------------
 
+def boot_id() -> str:
+    """The identifier of this start of the machine ("" when it cannot be read): a watcher made by systemd-run does not outlive it."""
+    try:
+        return Path(os.environ.get("ARMOR_BOOT_ID_FILE", "/proc/sys/kernel/random/boot_id")).read_text(encoding="ascii").strip()
+    except OSError:
+        return ""
+
+
 def recover(agent: Any) -> str:
     """Called when the helper starts: undoes a run that was cut before it ended. Returns "" (nothing to do), "rolled_back", "rollback_failed" or "done"."""
     private = folder(agent)
@@ -869,8 +879,14 @@ def recover(agent: Any) -> str:
         (private / "journal.json").unlink(missing_ok=True)
         return ""
     if journal.get("phase") == "restarting_helper":
-        if time.time() - float(journal.get("at", 0)) < WATCH_STALE_SECONDS:
-            return ""                      # the watcher decides
+        age = time.time() - float(journal.get("at", 0))
+        rebooted = bool(journal.get("boot")) and bool(boot_id()) and journal.get("boot") != boot_id()
+        if not rebooted and age < WATCH_STALE_SECONDS:
+            # The watcher decides; if it is gone and leaves the journal, this looks again once its time is over.
+            later = threading.Timer(min(WATCH_STALE_SECONDS, WATCH_STALE_SECONDS - age) + 1, recover, args=(agent,))
+            later.daemon = True
+            later.start()
+            return ""
         _close(agent, report, "done")
         return "done"
     failed = revert(agent, list(journal.get("entries", [])), list(journal.get("before", [])), lambda line: print(f"armor-update-bundle: {line}", flush=True), settings(agent))

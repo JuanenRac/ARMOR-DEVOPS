@@ -150,4 +150,45 @@ if ! ls "$WORK/locked/network-watch" >/dev/null 2>&1; then
 fi
 chmod 755 "$WORK/locked/network-watch"
 
+# The settings of the installation go in only when asked, without the passphrase file, and come back to a folder of their own.
+mkdir -p "$WORK/etc" && echo 'ARMOR_PORT=18080' >"$WORK/etc/armor.env" && cp "$WORK/pass" "$WORK/etc/armor.backup.passphrase"
+"$HERE/backup_data.sh" --data-dir "$WORK/data" --etc-dir "$WORK/etc" --out-dir "$WORK/etcout" --passphrase-file "$WORK/etc/armor.backup.passphrase" >/dev/null
+EARCHIVE="$(ls "$WORK"/etcout/*.enc)"
+LISTE="$("$HERE/restore_data.sh" --file "$EARCHIVE" --data-dir "$WORK/erestored" --passphrase-file "$WORK/pass")"
+grep -q 'armor-etc/armor.env' <<<"$LISTE"
+if grep -q 'armor.backup.passphrase' <<<"$LISTE"; then echo "the passphrase went into its own archive" >&2; exit 1; fi
+"$HERE/restore_data.sh" --file "$EARCHIVE" --data-dir "$WORK/erestored" --passphrase-file "$WORK/pass" --apply --etc-to "$WORK/etcback" >/dev/null
+[[ -f "$WORK/etcback/armor.env" && -f "$WORK/erestored/cameras.json" ]]
+
+# A restore that cannot unpack leaves the data where it was; one started while the server runs is refused.
+mkdir -p "$WORK/broken" "$WORK/running" "$WORK/keep" && echo old >"$WORK/keep/old.txt"
+REAL_TAR="$(command -v tar)"
+cat >"$WORK/broken/tar" <<FAKE
+#!/usr/bin/env bash
+[[ "\$*" == *-xzf* ]] && { cat >/dev/null; exit 2; }
+exec "$REAL_TAR" "\$@"
+FAKE
+printf '#!/bin/sh\nexit 0\n' >"$WORK/running/systemctl"
+chmod +x "$WORK/broken/tar" "$WORK/running/systemctl"
+if PATH="$WORK/broken:$PATH" "$HERE/restore_data.sh" --file "$EARCHIVE" --data-dir "$WORK/keep" --passphrase-file "$WORK/pass" --apply >/dev/null 2>&1; then echo "a failed unpacking was reported as a success" >&2; exit 1; fi
+[[ -f "$WORK/keep/old.txt" ]] || { echo "a failed restore moved the live data away" >&2; exit 1; }
+if PATH="$WORK/running:$PATH" "$HERE/restore_data.sh" --file "$EARCHIVE" --data-dir "$WORK/keep" --passphrase-file "$WORK/pass" --apply >/dev/null 2>&1; then echo "a restore over a running server was accepted" >&2; exit 1; fi
+[[ -f "$WORK/keep/old.txt" ]]
+
+# A file that changes while it is read is a warning; any other error of tar is a failure that leaves no half archive.
+for code in 1 2; do
+  mkdir -p "$WORK/tar$code"
+  cat >"$WORK/tar$code/tar" <<FAKE
+#!/usr/bin/env bash
+[[ "\$*" == *-czf* ]] || exec "$REAL_TAR" "\$@"
+"$REAL_TAR" "\$@"; exit $code
+FAKE
+  chmod +x "$WORK/tar$code/tar"
+done
+OUTC="$(PATH="$WORK/tar1:$PATH" "$HERE/backup_data.sh" --data-dir "$WORK/data" --out-dir "$WORK/changed" --passphrase-file "$WORK/pass" 2>"$WORK/changed.err")" || { echo "a file that changed stopped the backup" >&2; exit 1; }
+grep -q 'ARMOR_BACKUP=PASS' <<<"$OUTC"
+grep -q 'warning' "$WORK/changed.err"
+if PATH="$WORK/tar2:$PATH" "$HERE/backup_data.sh" --data-dir "$WORK/data" --out-dir "$WORK/failedout" --passphrase-file "$WORK/pass" >/dev/null 2>&1; then echo "a failed tar was reported as a success" >&2; exit 1; fi
+[[ -z "$(ls "$WORK"/failedout/*.enc 2>/dev/null)" ]] || { echo "a failed backup left an archive" >&2; exit 1; }
+
 echo "ARMOR_BACKUP_TEST=PASS"

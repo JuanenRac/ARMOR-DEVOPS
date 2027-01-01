@@ -14,13 +14,16 @@ set -euo pipefail
 usage() {
   cat <<'USAGE'
 Usage: backup_data.sh --data-dir DIR --out-dir DIR --passphrase-file FILE [--with-media]
-                      [--keep N] [--copy-to DIR [--require-mount]]
+                      [--etc-dir DIR] [--keep N] [--copy-to DIR [--require-mount]]
                       [--copy-ssh HOST:DIR] [--copy-rclone REMOTE:PATH] [--compose-volume NAME]...
 
   --data-dir         the server data directory (ARMOR_DATA_DIR)
   --out-dir          where the .tar.gz.enc archive and its .sha256 are written
   --passphrase-file  a file whose first line is the passphrase (mode 600)
   --with-media       also include recorded evidence (can be very large)
+  --etc-dir DIR      also include the settings of the installation (/opt/armor/etc: secrets, broker
+                     accounts, certificate authorities), under armor-etc/; whoever runs this must be
+                     able to read all of it. The passphrase file itself is left out
   --keep N           after a verified backup, keep only the N newest archives of the
                      output folder (and their .sha256); 0 or unset keeps everything
   --copy-to DIR      also copy the archive and its .sha256 to DIR (a mounted share or
@@ -38,13 +41,14 @@ Usage: backup_data.sh --data-dir DIR --out-dir DIR --passphrase-file FILE [--wit
 USAGE
 }
 
-DATA_DIR="" OUT_DIR="" PASS_FILE="" WITH_MEDIA=0 KEEP=0 COPY_TO="" REQUIRE_MOUNT=0 COPY_SSH="" COPY_RCLONE="" VOLUMES=()
+DATA_DIR="" OUT_DIR="" PASS_FILE="" WITH_MEDIA=0 KEEP=0 COPY_TO="" REQUIRE_MOUNT=0 COPY_SSH="" COPY_RCLONE="" VOLUMES=() ETC_DIR=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --data-dir) DATA_DIR="${2:-}"; shift 2 ;;
     --out-dir) OUT_DIR="${2:-}"; shift 2 ;;
     --passphrase-file) PASS_FILE="${2:-}"; shift 2 ;;
     --with-media) WITH_MEDIA=1; shift ;;
+    --etc-dir) ETC_DIR="${2:-}"; shift 2 ;;
     --keep) KEEP="${2:-}"; shift 2 ;;
     --copy-to) COPY_TO="${2:-}"; shift 2 ;;
     --require-mount) REQUIRE_MOUNT=1; shift ;;
@@ -57,6 +61,7 @@ while [[ $# -gt 0 ]]; do
 done
 [[ -d "$DATA_DIR" && -n "$OUT_DIR" && -f "$PASS_FILE" ]] || { usage >&2; exit 2; }
 [[ "$KEEP" =~ ^[0-9]+$ ]] || { echo "--keep needs a whole number" >&2; exit 2; }
+[[ -z "$ETC_DIR" || -d "$ETC_DIR" ]] || { echo "--etc-dir is not a folder" >&2; exit 2; }
 # A remote or a volume name never starts with a dash (it would be read as an option by scp, rclone or docker) and never holds a space or a control character.
 if [[ -n "$COPY_SSH" ]] && ! [[ "$COPY_SSH" =~ ^[A-Za-z0-9._@-]+:/[A-Za-z0-9._/@+-]+$ && "$COPY_SSH" != -* ]]; then echo "--copy-ssh needs HOST:/ABSOLUTE/DIR (letters, digits and . _ @ - / +)" >&2; exit 2; fi
 if [[ -n "$COPY_RCLONE" ]] && ! [[ "$COPY_RCLONE" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]*:[A-Za-z0-9._/@+-]+$ ]]; then echo "--copy-rclone needs REMOTE:PATH (letters, digits and . _ @ - / +)" >&2; exit 2; fi
@@ -109,8 +114,20 @@ if [[ "${#VOLUMES[@]}" -gt 0 ]]; then
     [[ -s "$STAGE/armor-volumes/$v.tar" ]] || { echo "the Docker volume $v gave an empty archive (nothing was backed up)" >&2; exit 1; }
   done
 fi
-VOLUME_ARGS=(); [[ -z "$STAGE" ]] || VOLUME_ARGS=(-C "$STAGE" armor-volumes)
+VOLUME_ARGS=(); [[ "${#VOLUMES[@]}" -eq 0 ]] || VOLUME_ARGS=(-C "$STAGE" armor-volumes)
+if [[ -n "$ETC_DIR" ]]; then
+  if [[ -z "$STAGE" ]]; then STAGE="$(mktemp -d)"; trap 'rm -rf -- "$STAGE"' EXIT; fi
+  cp -a -- "$ETC_DIR" "$STAGE/armor-etc" || { echo "the settings could not be read (nothing was backed up)" >&2; exit 1; }
+  rm -f -- "$STAGE/armor-etc/$(basename "$PASS_FILE")"
+  VOLUME_ARGS+=(-C "$STAGE" armor-etc)
+fi
+# The services are running while their data is read: tar ends with 1 when a file grew or went away meanwhile. That is a warning; the archive is still checked below. Anything else is a failure.
+set +e
 tar -C "$PARENT" -czf - "${EXCLUDES[@]}" "$BASE" "${VOLUME_ARGS[@]+"${VOLUME_ARGS[@]}"}" | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass "file:$PASS_PATH" -out "$TARGET"
+STATUS=("${PIPESTATUS[@]}")
+set -e
+if [[ "${STATUS[1]}" -ne 0 || "${STATUS[0]}" -gt 1 ]]; then rm -f -- "$TARGET"; echo "the archive could not be written (tar ${STATUS[0]}, openssl ${STATUS[1]})" >&2; exit 1; fi
+[[ "${STATUS[0]}" -eq 0 ]] || echo "warning: some files changed while they were copied" >&2
 
 # Verify: it must decrypt and list at least the directory itself.
 COUNT="$(openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass "file:$PASS_PATH" -in "$TARGET" | tar -tzf - | wc -l)"

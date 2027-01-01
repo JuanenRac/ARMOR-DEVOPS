@@ -23,6 +23,7 @@ import tempfile
 import threading
 import time
 import unittest
+import unittest.mock
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -530,6 +531,117 @@ class MaintenanceTest(unittest.TestCase):
         self.assertEqual(back["state"], "done", back["log"])
         self.assertEqual(self.agent.installed_version("network"), "0.0.6")
         self.assertFalse((self.prefix / "apps/ARMOR-NETWORK/src/armor_network/new.py").exists())
+
+    # ---- going back ----
+    NETWORK_NEXT = {"armor.project.json": b'{"version": "0.0.7"}', "src/armor_network/__init__.py": b'__version__ = "0.0.7"\n'}
+
+    def copies_aside(self, component: str) -> list[str]:
+        return sorted(entry.name for entry in (self.prefix / "releases-old").glob(f"maint-{component}-*"))
+
+    def test_a_refused_archive_leaves_no_empty_copy_and_going_back_ignores_one(self) -> None:
+        self.publish("ARMOR-NETWORK", "0.0.7", {"armor.project.json": b'{"version": "0.0.7"}'}, "network")
+        self.assertNotEqual(self.wait(self.agent.update_job(["network"], False))["state"], "done")
+        self.assertEqual(self.copies_aside("network"), [])
+        (self.prefix / "releases-old" / "maint-network-29991231-000000").mkdir(parents=True)
+        self.assertNotEqual(self.wait(self.agent.rollback_job("network"))["state"], "done")
+        self.assertEqual(self.agent.installed_version("network"), "0.0.6")
+        self.assertTrue((self.prefix / "apps/ARMOR-NETWORK/src/armor_network/__init__.py").is_file())
+
+    def slow_restart(self, unit: str) -> None:
+        """The first restart of the unit takes longer than the time limit."""
+        original = self.agent.systemctl
+        self.addCleanup(lambda: setattr(self.agent, "systemctl", original))
+        slow = [unit]
+
+        def systemctl(*arguments: str, **options: Any) -> Any:
+            if arguments[0] == "restart" and arguments[1] in slow:
+                slow.remove(arguments[1])
+                raise subprocess.TimeoutExpired("systemctl", 90)
+            return original(*arguments, **options)
+
+        self.agent.systemctl = systemctl
+
+    def test_a_restart_that_takes_too_long_puts_the_previous_program_back(self) -> None:
+        self.publish("ARMOR-NETWORK", "0.0.7", self.NETWORK_NEXT, "network")
+        self.slow_restart("armor-network")
+        view = self.wait(self.agent.update_job(["network"], False))
+        self.assertNotEqual(view["state"], "done", view["log"])
+        self.assertEqual(self.agent.installed_version("network"), "0.0.6", view["log"])
+        self.assertEqual(self.copies_aside("network"), [], "what is running is not offered as something to go back to")
+
+    def test_a_server_restart_that_takes_too_long_goes_back_to_the_previous_release(self) -> None:
+        self.publish("ARMOR-SERVER", "0.5.5", {"server/package.json": b'{"version":"0.5.5"}', "server/dist/server.mjs": b"new"}, "server")
+        self.slow_restart("armor-server")
+        view = self.wait(self.agent.update_job(["server"], False))
+        self.assertNotEqual(view["state"], "done", view["log"])
+        self.assertEqual((self.prefix / "current").resolve().name, "20260101-000000", view["log"])
+
+    def release(self, name: str, server: str, studio: str) -> None:
+        folder = self.prefix / "releases" / name
+        (folder / "server" / "dist").mkdir(parents=True)
+        (folder / "server" / "package.json").write_text(json.dumps({"version": server}), encoding="utf-8")
+        (folder / "studio" / "dist").mkdir(parents=True)
+        (folder / "studio" / "dist" / "version.json").write_text(json.dumps({"version": studio}), encoding="utf-8")
+
+    def test_going_back_with_studio_changes_studio_and_not_the_server(self) -> None:
+        self.release("20260102-000000", "0.5.4", "0.7.2")
+        self.release("20260103-000000", "0.5.5", "0.7.2")
+        self.agent.point_current(self.prefix / "releases" / "20260103-000000")
+        view = self.wait(self.agent.rollback_job("studio"))
+        self.assertEqual(view["state"], "done", view["log"])
+        self.assertEqual((self.agent.installed_version("studio"), self.agent.installed_version("server")), ("0.7.1", "0.5.5"), view["log"])
+
+    # ---- the copy of the settings and the data ----
+    def settings_and_data(self) -> None:
+        (self.prefix / "etc").mkdir()
+        (self.prefix / "etc" / "armor.env").write_text("ARMOR_PORT=18080\n", encoding="utf-8")
+        (self.prefix / "data" / "media").mkdir(parents=True)
+        (self.prefix / "data" / "state.json").write_text("{}", encoding="utf-8")
+        (self.prefix / "data" / "media" / "clip.bin").write_text("x", encoding="utf-8")
+
+    def test_the_settings_and_the_data_are_copied_aside_before_a_program_changes(self) -> None:
+        import tarfile
+        self.settings_and_data()
+        self.publish("ARMOR-NETWORK", "0.0.7", self.NETWORK_NEXT, "network")
+        view = self.wait(self.agent.update_job(["network"], False))
+        self.assertEqual(view["state"], "done", view["log"])
+        copies = list((self.prefix / "backups-update").glob("before-update-*.tar.gz"))
+        self.assertEqual(len(copies), 1, view["log"])
+        self.assertEqual(stat.S_IMODE(copies[0].stat().st_mode), 0o600)
+        with tarfile.open(copies[0]) as archive:
+            names = archive.getnames()
+        self.assertIn("etc/armor.env", names)
+        self.assertIn("data/state.json", names)
+        self.assertNotIn("data/media/clip.bin", names)
+
+    def test_without_the_copy_nothing_is_updated_unless_it_is_turned_off(self) -> None:
+        self.settings_and_data()
+        blocked = self.prefix / "backups-update"
+        blocked.write_text("not a folder", encoding="utf-8")
+        self.addCleanup(lambda: blocked.unlink(missing_ok=True))
+        self.publish("ARMOR-NETWORK", "0.0.7", self.NETWORK_NEXT, "network")
+        view = self.wait(self.agent.update_job(["network"], False))
+        self.assertNotEqual(view["state"], "done", view["log"])
+        self.assertEqual(self.agent.installed_version("network"), "0.0.6")
+        self.maint_env.write_text("ARMOR_MAINT_PRE_UPDATE_BACKUP=0\n", encoding="utf-8")
+        view = self.wait(self.agent.update_job(["network"], False))
+        self.assertEqual(view["state"], "done", view["log"])
+
+    # ---- the dependencies of the server ----
+    def test_npm_runs_without_the_scripts_of_the_packages_and_without_the_tokens_of_the_helper(self) -> None:
+        tools = Path(self.tmp.name) / "npm-stand-in"
+        tools.mkdir(exist_ok=True)
+        seen = tools / "seen"
+        (tools / "npm").write_text(f'#!/bin/sh\n{{ echo "args: $*"; env; }} > "{seen}"\n', encoding="utf-8")
+        (tools / "npm").chmod(0o755)
+        with unittest.mock.patch.dict(os.environ, {"PATH": f"{tools}{os.pathsep}{os.environ['PATH']}", "ARMOR_GITHUB_TOKEN": "not-a-real-token"}):
+            self.publish("ARMOR-SERVER", "0.5.5", {"server/package.json": b'{"version":"0.5.5"}', "server/package-lock.json": b'{"lock": 2}', "server/dist/server.mjs": b"new"}, "server")
+            view = self.wait(self.agent.update_job(["server"], False))
+        self.assertEqual(view["state"], "done", view["log"])
+        lines = seen.read_text(encoding="utf-8").splitlines()
+        self.assertIn("args: ci --omit=dev --ignore-scripts", lines)
+        self.assertIn(f"HOME={self.prefix / '.npm'}", lines)
+        self.assertEqual([line for line in lines if line.startswith("ARMOR_")], [])
 
     # ---- signatures ----
     def test_the_key_the_agent_trusts_is_the_one_the_firmware_trusts(self) -> None:

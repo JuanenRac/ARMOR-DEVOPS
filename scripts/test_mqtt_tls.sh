@@ -193,5 +193,32 @@ sleep 1
 [[ ! -e "$TMP/mqtt-ca" ]] && ls -d "$TMP"/mqtt-ca.removed.* >/dev/null 2>&1 && ok || bad "--forget-ca must put the authority aside"
 refused export-ca
 
+# the renewal: the installed copy adds a daily timer; `renew` keeps a good certificate and makes a new one, with the same names, when it ends within 30 days
+mkdir -p "$TMP/prefix/bin" "$TMP/units"; cp "$TLS" "$TMP/prefix/bin/armor_mqtt_tls.sh"
+export ARMOR_PREFIX="$TMP/prefix" ARMOR_UNIT_DIR="$TMP/units"
+"$TLS" setup "${ARGS[@]}" --name by-hand.example.test --force >/dev/null 2>&1
+[[ -f "$TMP/units/armor-mqtt-renew.timer" ]] && ok || bad "setup must add the renewal timer"
+grep -qF "$TMP/prefix/bin/armor_mqtt_tls.sh renew" "$TMP/units/armor-mqtt-renew.service" 2>/dev/null && ok || bad "the timer must run the installed copy"
+SUM3="$(sha256sum "$SRV" | cut -d' ' -f1)"
+expect_in "$("$TLS" renew --no-detect 2>&1)" "still good: kept"
+[[ "$(sha256sum "$SRV" | cut -d' ' -f1)" == "$SUM3" ]] && ok || bad "a good certificate must be kept"
+# one that ends in ten days, signed by the same authority for the same names
+SANS="$(openssl x509 -in "$SRV" -noout -ext subjectAltName | sed -n '2,$p' | sed 's/^ *//; s/IP Address:/IP:/g')"
+openssl req -new -key "$TMP/mosquitto/tls/server.key" -subj "/CN=armor-mqtt-broker" -out "$TMP/short.csr" >/dev/null 2>&1
+printf 'subjectAltName=%s\nbasicConstraints=CA:FALSE\nextendedKeyUsage=serverAuth\n' "$SANS" >"$TMP/short.ext"
+openssl x509 -req -in "$TMP/short.csr" -CA "$CA" -CAkey "$TMP/mqtt-ca/ca.key" -CAcreateserial -CAserial "$TMP/short.srl" -days 10 -extfile "$TMP/short.ext" -out "$SRV" >/dev/null 2>&1
+openssl x509 -in "$SRV" -noout -checkend $((86400 * 30)) >/dev/null 2>&1 && bad "the test certificate should end soon" || ok
+RENEWED="$("$TLS" renew --no-detect 2>&1)"
+expect_in "$RENEWED" "renewed the certificate"
+openssl x509 -in "$SRV" -noout -checkend $((86400 * 700)) >/dev/null 2>&1 && ok || bad "the renewed certificate must last two years again"
+expect_in "$(openssl x509 -in "$SRV" -noout -text)" "DNS:by-hand.example.test"
+[[ "$(openssl x509 -in "$CA" -noout -fingerprint -sha256)" != "" ]] && openssl verify -CAfile "$CA" "$SRV" >/dev/null 2>&1 && ok || bad "the same authority must have signed it"
+"$TLS" setup "${ARGS[@]}" --no-auto-renew >/dev/null 2>&1
+[[ ! -e "$TMP/units/armor-mqtt-renew.timer" ]] && ok || bad "--no-auto-renew must take the timer away"
+"$TLS" setup "${ARGS[@]}" >/dev/null 2>&1
+"$TLS" remove >/dev/null 2>&1
+[[ ! -e "$TMP/units/armor-mqtt-renew.timer" && ! -e "$TMP/units/armor-mqtt-renew.service" ]] && ok || bad "remove must take the timer away"
+unset ARMOR_PREFIX ARMOR_UNIT_DIR
+
 echo "armor_mqtt_tls tests: $PASSED passed, $FAILED failed"
 [[ "$FAILED" -eq 0 ]]

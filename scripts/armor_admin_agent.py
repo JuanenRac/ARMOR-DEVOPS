@@ -54,6 +54,7 @@ SERVICES: dict[str, tuple[str, str]] = {
     "network": ("armor-network", "The network watcher of this machine"),
     "ai": ("armor-server-ai", "The observation service: movement on the cameras, weighed with the radars (it recommends, the server decides)"),
     "voice": ("armor-voice", "The voice gateway: written and spoken commands (a closed list of sixteen)"),
+    "backup": ("armor-backup", "The daily encrypted backup (it runs once a day; \"failed\" means the last one did not finish)"),
 }
 for pair in filter(None, os.environ.get("ARMOR_ADMIN_EXTRA_SERVICES", "").split(",")):
     key, _, unit = pair.partition("=")
@@ -156,9 +157,9 @@ def require_sensitive(given: str) -> None:
         raise Refused(403, "sensitive_token_required")
 
 
-ROLES = {"node", "solar-node", "electrical-node", "network-node", "alarm-node", "consumer", "device", "bridge"}
+ROLES = {"node", "hmi-node", "solar-node", "electrical-node", "network-node", "alarm-node", "consumer", "device", "bridge"}
 NAME = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
-USER = re.compile(r"(field-node|solar-node|electrical-node|network-node|alarm-node|alarm|device|bridge)-[a-z0-9][a-z0-9_-]{0,63}")
+USER = re.compile(r"(field-node|hmi-node|solar-node|electrical-node|network-node|alarm-node|alarm|device|bridge)-[a-z0-9][a-z0-9_-]{0,63}")
 
 
 class Refused(Exception):
@@ -395,6 +396,16 @@ def write_file(file_id: str, content: str, expect_mtime: float | None) -> dict[s
 
 # ---- the broker's accounts ----------------------------------------------------------------------------------------------------------------------
 
+def broker_uses_dynsec() -> bool:
+    """A broker moved to the dynamic-security plugin no longer reads the password and ACL files: changing them from here would change nothing while looking as if it had."""
+    return (PREFIX / "etc/mosquitto/dynamic-security.json").is_file()
+
+
+def refuse_dynsec() -> None:
+    if broker_uses_dynsec():
+        raise Refused(409, "broker_uses_dynsec")
+
+
 def parse_accounts(acl_text: str) -> list[dict[str, object]]:
     accounts: list[dict[str, object]] = []
     current: dict[str, object] | None = None
@@ -437,6 +448,7 @@ def add_account(role: str, name: str, rotate: bool = False) -> dict[str, object]
         raise Refused(422, "unknown_role")
     if not NAME.fullmatch(name):
         raise Refused(422, "invalid_name")
+    refuse_dynsec()
     done = identity(["rotate" if rotate else "add", role, name])
     if done.returncode != 0:
         message = (done.stderr or done.stdout).strip().splitlines()[-1:] or [""]
@@ -448,6 +460,7 @@ def add_account(role: str, name: str, rotate: bool = False) -> dict[str, object]
 def remove_account(user: str) -> dict[str, object]:
     if not USER.fullmatch(user):
         raise Refused(422, "invalid_user")
+    refuse_dynsec()
     done = identity(["remove", user])
     if done.returncode != 0:
         raise Refused(502, "identity_failed")
@@ -587,6 +600,7 @@ def set_relay(kind: str, node: str, state: str) -> dict[str, object]:
         raise Refused(422, "invalid_state")
     if kind == "battery-write" and not NAME.fullmatch(node):
         raise Refused(422, "invalid_name")
+    refuse_dynsec()
     done = identity([kind, node, state] if kind == "battery-write" else [kind, state])
     if done.returncode != 0:
         message = (done.stderr or done.stdout).strip().splitlines()[-1:] or [""]
@@ -737,7 +751,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             parts = parts[1:]
             sensitive_given = self.headers.get(SENSITIVE_HEADER, "")
             if method == "GET" and parts == ["status"]:
-                self.reply(200, {"sensitive_writes": sensitive_status(), "approval": "totp" if totp_file().is_file() else "not_enrolled"})
+                self.reply(200, {"sensitive_writes": sensitive_status(), "approval": "totp" if totp_file().is_file() else "not_enrolled",
+                                 "broker_auth": "dynsec" if broker_uses_dynsec() else "acl"})
             elif method == "GET" and parts == ["services"]:
                 self.reply(200, {"services": [service_state(key) for key in SERVICES]})
             elif method == "POST" and len(parts) == 3 and parts[0] == "services":
@@ -748,6 +763,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 self.reply(200, read_file(parts[1]))
             elif method == "PUT" and len(parts) == 2 and parts[0] == "files":
                 file_path(parts[1])   # an unknown file is a 404 before anything else
+                if FILES[parts[1]][1] == "acl":
+                    refuse_dynsec()
                 if is_sensitive_file(parts[1]):
                     require_sensitive(sensitive_given)
                 if FILES[parts[1]][1] == "acl" or (FILES[parts[1]][1] == "conf" and Sensitive.conf):

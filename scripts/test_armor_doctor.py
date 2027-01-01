@@ -9,8 +9,11 @@ import hmac
 import io
 import json
 import os
+import shutil
+import subprocess
 import sys
 import tempfile
+import time
 import unittest
 import unittest.mock
 from pathlib import Path
@@ -186,6 +189,40 @@ class LiveContractTests(unittest.TestCase):
                 os.environ.pop("ARMOR_DOCTOR_TOKEN", None)
                 armor_doctor.main(["--prefix", str(installation(folder)), "--server-url", "http://127.0.0.1:1", "--min-free-mb", "0"])
         self.assertIn("ARMOR_DOCTOR_TOKEN", out.getvalue())
+
+
+@unittest.skipUnless(shutil.which("openssl"), "needs openssl")
+class CertificateAndBackupTests(unittest.TestCase):
+    def certificate(self, root: Path, days: int) -> None:
+        folder = root / "etc" / "mosquitto" / "tls"
+        folder.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-keyout", str(folder / "server.key"),
+                        "-out", str(folder / "server.pem"), "-days", str(days), "-subj", "/CN=broker"], check=True, capture_output=True)
+
+    def of(self, root: Path, subject: str) -> list[str]:
+        return [level for level, name, _message in armor_doctor.diagnose(root) if name == subject]
+
+    def test_a_certificate_that_ends_soon_is_named(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = installation(folder)
+            for days, expected in ((400, "ok"), (10, "warn")):
+                self.certificate(root, days)
+                self.assertEqual(self.of(root, "etc/mosquitto/tls/server.pem"), [expected], days)
+
+    def test_a_backup_that_did_not_finish_or_is_old_fails(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = installation(folder)
+            self.assertEqual(self.of(root, "backup"), [], "no backup set up, nothing said")
+            write(root / "etc" / "armor.backup.passphrase", "p" * 30)
+            self.assertEqual(self.of(root, "backup"), ["warn"])
+            (root / "backups").mkdir()
+            archive = root / "backups" / "armor-data-20260101-000000.tar.gz.enc"
+            archive.write_bytes(b"x")
+            self.assertEqual(self.of(root, "backup"), ["fail"])
+            Path(str(archive) + ".sha256").write_text("x", encoding="ascii")
+            self.assertEqual(self.of(root, "backup"), ["ok"])
+            os.utime(archive, (time.time() - 3 * 86400,) * 2)
+            self.assertEqual(self.of(root, "backup"), ["fail"])
 
 
 class DoctorTests(unittest.TestCase):

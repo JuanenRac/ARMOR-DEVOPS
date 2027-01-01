@@ -11,6 +11,7 @@
 #        --host-fingerprint SHA256:...   pin the SSH host key (ssh-keygen -lf of the CM5 host key): another machine at that address is refused before anything is built
 #        --public-host H   the address the browser uses, when it is not --host
 #        [--also-reach http://PUBLIC:2601=http://PUBLIC:2600] [--forget-reach]   (another address the browser may log in from)
+#        [--broker-auth acl|dynsec] [--ai-ip-restrict on|off] [--ai-ip-allow LIST] [--low-priority] [--backup-keep N] [--backup-copy-to DIR] [--backup-settings on|off]   (passed to the installer)
 # Without --apply the remote side only prints its plan.
 set -euo pipefail
 
@@ -33,6 +34,8 @@ while [[ $# -gt 0 ]]; do
     --network-node-id) EXTRA="$EXTRA --network-node-id $(printf '%q' "${2:-}")"; shift 2 ;;
     --with-maintenance) EXTRA="$EXTRA --with-maintenance"; shift ;;
     --shared-user) EXTRA="$EXTRA --shared-user"; shift ;;
+    --low-priority) EXTRA="$EXTRA --low-priority"; shift ;;
+    --broker-auth|--ai-ip-restrict|--ai-ip-allow|--backup-keep|--backup-copy-to|--backup-settings) EXTRA="$EXTRA $1 $(printf '%q' "${2:-}")"; shift 2 ;;
     --mqtt-port|--server-port|--studio-port|--bind) EXTRA="$EXTRA $1 $(printf '%q' "${2:-}")"; shift 2 ;;
     --also-reach) EXTRA="$EXTRA --also-reach $(printf '%q' "${2:-}")"; shift 2 ;;
     --forget-reach) EXTRA="$EXTRA --forget-reach"; shift ;;
@@ -84,7 +87,7 @@ cp -r "$WORK/build/ARMOR-SERVER/dist" "$WORK/release/server/dist"
 cp "$WORK/build/ARMOR-SERVER/package.json" "$WORK/build/ARMOR-SERVER/package-lock.json" "$WORK/release/server/"
 cp -r "$WORK/build/ARMOR-STUDIO/dist" "$WORK/release/studio/dist"
 cp "$WORK/build/ARMOR-STUDIO/tools/serve.mjs" "$WORK/release/studio/tools/"
-cp "$ROOT/ARMOR-DEVOPS/scripts/install_cm5.sh" "$ROOT/ARMOR-DEVOPS/scripts/mqtt_identity.sh" "$ROOT/ARMOR-DEVOPS/scripts/armor_server.acl" "$ROOT/ARMOR-DEVOPS/scripts/armor_admin_agent.py" "$ROOT/ARMOR-DEVOPS/scripts/armor_maintenance_agent.py" "$ROOT/ARMOR-DEVOPS/scripts/armor_update_bundle.py" "$ROOT/ARMOR-DEVOPS/scripts/firewall_core.sh" "$ROOT/ARMOR-DEVOPS/scripts/backup_data.sh" "$ROOT/ARMOR-DEVOPS/scripts/restore_data.sh" "$ROOT/ARMOR-DEVOPS/scripts/armor_wireguard.sh" "$ROOT/ARMOR-DEVOPS/scripts/armor_ddns.sh" "$ROOT/ARMOR-DEVOPS/scripts/armor_mqtt_tls.sh" "$ROOT/ARMOR-DEVOPS/scripts/armor_lan_cert.py" "$WORK/release/scripts/"
+cp "$ROOT/ARMOR-DEVOPS/scripts/install_cm5.sh" "$ROOT/ARMOR-DEVOPS/scripts/mqtt_identity.sh" "$ROOT/ARMOR-DEVOPS/scripts/armor_server.acl" "$ROOT/ARMOR-DEVOPS/scripts/armor_admin_agent.py" "$ROOT/ARMOR-DEVOPS/scripts/armor_maintenance_agent.py" "$ROOT/ARMOR-DEVOPS/scripts/armor_update_bundle.py" "$ROOT/ARMOR-DEVOPS/scripts/firewall_core.sh" "$ROOT/ARMOR-DEVOPS/scripts/backup_data.sh" "$ROOT/ARMOR-DEVOPS/scripts/restore_data.sh" "$ROOT/ARMOR-DEVOPS/scripts/armor_wireguard.sh" "$ROOT/ARMOR-DEVOPS/scripts/armor_ddns.sh" "$ROOT/ARMOR-DEVOPS/scripts/armor_mqtt_tls.sh" "$ROOT/ARMOR-DEVOPS/scripts/armor_lan_cert.py" "$ROOT/ARMOR-DEVOPS/scripts/armor_dynsec.py" "$ROOT/ARMOR-DEVOPS/scripts/armor_doctor.py" "$ROOT/ARMOR-DEVOPS/scripts/node_roles.json" "$ROOT/ARMOR-DEVOPS/scripts/ports.json" "$WORK/release/scripts/"
 # The installer reads the version of this repository from here (it is what the maintenance helper shows for "devops").
 cp "$ROOT/ARMOR-DEVOPS/armor.project.json" "$WORK/release/"
 # The voice gateway is plain Python with nothing to build: its package goes as it is (without caches), and is installed only with --with-voice.

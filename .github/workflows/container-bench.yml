@@ -79,7 +79,7 @@ jobs:
     name: The installer and its units on a real systemd in a Debian container
     # The Ubuntu 26 image confines /usr/sbin/mosquitto with a host AppArmor profile that denies the configuration under /opt/armor, inside this Debian container too; the CM5 is Debian, so the host kernel is pinned to the previous image.
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -100,6 +100,27 @@ jobs:
           path: studio
           persist-credentials: false
 
+      - name: Check out the network watcher
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: JuanenRac/ARMOR-NETWORK
+          path: network
+          persist-credentials: false
+
+      - name: Check out the voice gateway
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: JuanenRac/ARMOR-VOICE-AI
+          path: voice
+          persist-credentials: false
+
+      - name: Check out the observation service
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: JuanenRac/ARMOR-SERVER-AI
+          path: ai
+          persist-credentials: false
+
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -115,14 +136,14 @@ jobs:
         run: |
           docker build -t armor-systemd - <<'DOCKERFILE'
           FROM node:22-trixie
-          RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends systemd systemd-sysv dbus sudo mosquitto mosquitto-clients curl iproute2 procps python3 >/dev/null            && rm -rf /var/lib/apt/lists/* && systemctl mask getty.target console-getty.service >/dev/null && systemctl disable mosquitto >/dev/null 2>&1 || true
+          RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends systemd systemd-sysv dbus sudo mosquitto mosquitto-clients curl iproute2 procps python3 openssl nftables >/dev/null            && rm -rf /var/lib/apt/lists/* && systemctl mask getty.target console-getty.service >/dev/null && systemctl disable mosquitto >/dev/null 2>&1 || true
           STOPSIGNAL SIGRTMIN+3
           CMD ["/lib/systemd/systemd"]
           DOCKERFILE
 
       - name: Start the container and run the bench
         run: |
-          docker run -d --name armorsd --privileged --security-opt apparmor=unconfined --cgroupns=host -v /sys/fs/cgroup:/sys/fs/cgroup:rw --tmpfs /run --tmpfs /run/lock             -v "$PWD:/repo:ro" -v "$PWD/server:/server:ro" -v "$PWD/studio:/studio:ro" armor-systemd
+          docker run -d --name armorsd --privileged --security-opt apparmor=unconfined --cgroupns=host -v /sys/fs/cgroup:/sys/fs/cgroup:rw --tmpfs /run --tmpfs /run/lock             -v "$PWD:/repo:ro" -v "$PWD/server:/server:ro" -v "$PWD/studio:/studio:ro" -v "$PWD/network:/network:ro" -v "$PWD/voice:/voice:ro" -v "$PWD/ai:/ai:ro" armor-systemd
           docker exec armorsd bash /repo/scripts/systemd_bench.sh
 
       - name: What the container logged, if the bench failed

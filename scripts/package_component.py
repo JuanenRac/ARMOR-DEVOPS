@@ -56,7 +56,8 @@ LAYOUT: dict[str, tuple[str, list[tuple[str, str]], list[str]]] = {
     "devops": ("ARMOR-DEVOPS", [("scripts/armor_admin_agent.py", "scripts/armor_admin_agent.py"), ("scripts/armor_maintenance_agent.py", "scripts/armor_maintenance_agent.py"), ("scripts/armor_update_bundle.py", "scripts/armor_update_bundle.py"),
                                   ("scripts/mqtt_identity.sh", "scripts/mqtt_identity.sh"), ("scripts/armor_server.acl", "scripts/armor_server.acl"), ("scripts/backup_data.sh", "scripts/backup_data.sh"),
                                   ("scripts/armor_wireguard.sh", "scripts/armor_wireguard.sh"), ("scripts/armor_ddns.sh", "scripts/armor_ddns.sh"),
-                                  ("scripts/armor_mqtt_tls.sh", "scripts/armor_mqtt_tls.sh")], ["scripts/armor_maintenance_agent.py"]),
+                                  ("scripts/armor_mqtt_tls.sh", "scripts/armor_mqtt_tls.sh"),
+                                  ("scripts/restore_data.sh", "scripts/restore_data.sh"), ("scripts/armor_lan_cert.py", "scripts/armor_lan_cert.py"), ("scripts/armor_doctor.py", "scripts/armor_doctor.py"), ("scripts/armor_dynsec.py", "scripts/armor_dynsec.py"), ("scripts/firewall_core.sh", "scripts/firewall_core.sh")], ["scripts/armor_maintenance_agent.py"]),
 }
 
 

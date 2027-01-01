@@ -109,7 +109,7 @@ class AgentTest(unittest.TestCase):
     def test_lists_the_services_and_knows_the_extra_one_only_when_its_name_is_valid(self) -> None:
         status, data = self.call("GET", "/v1/services")
         self.assertEqual(status, 200)
-        self.assertEqual([item["id"] for item in data["services"]], ["server", "studio", "mosquitto", "network", "ai", "voice", "extra"])
+        self.assertEqual([item["id"] for item in data["services"]], ["server", "studio", "mosquitto", "network", "ai", "voice", "backup", "extra"])
         self.assertTrue(all(item["active"] == "active" and item["installed"] for item in data["services"]))
 
     def test_a_service_can_be_paused_and_resumed_but_not_the_console_itself(self) -> None:
@@ -186,6 +186,26 @@ class AgentTest(unittest.TestCase):
         self.assertIn("add node south-2", log)
         self.assertIn("remove field-node-south-2", log)
         self.assertNotIn("armor-server", log)
+
+    def test_the_account_of_a_screen_node_can_be_made_and_removed(self) -> None:
+        self.assertEqual(self.call("POST", "/v1/mqtt/accounts", {"role": "hmi-node", "name": "hall-1"})[0], 200)
+        self.assertEqual(self.call("DELETE", "/v1/mqtt/accounts/hmi-node-hall-1")[0], 200)
+
+    def test_a_broker_kept_in_the_dynamic_security_plugin_is_not_edited_through_its_old_files(self) -> None:
+        marker = self.prefix / "etc/mosquitto/dynamic-security.json"
+        self.assertEqual(self.call("GET", "/v1/status")[1]["broker_auth"], "acl")
+        marker.write_text("{}", encoding="utf-8")
+        self.addCleanup(lambda: marker.unlink(missing_ok=True))
+        acl = self.prefix / "etc/mosquitto/acl"
+        before = acl.read_text(encoding="utf-8")
+        self.assertEqual(self.call("GET", "/v1/status")[1]["broker_auth"], "dynsec")
+        for method, path, body in (("POST", "/v1/mqtt/accounts", {"role": "node", "name": "west-3"}), ("DELETE", "/v1/mqtt/accounts/field-node-north-1", None),
+                                   ("PUT", "/v1/files/mosquitto.acl", {"content": "user x\n"})):
+            self.assertEqual(self.call(method, path, body), (409, {"error": "broker_uses_dynsec"}), path)
+        with self.assertRaises(self.agent.Refused) as caught:                    # the switches ask for a code first, so the function itself is asked
+            self.agent.set_relay("alarm-state-relay", "", "on")
+        self.assertEqual((caught.exception.status, caught.exception.code), (409, "broker_uses_dynsec"))
+        self.assertEqual(acl.read_text(encoding="utf-8"), before)
 
     def test_an_account_that_exists_gets_a_new_password_in_one_step_through_the_script(self) -> None:
         status, data = self.call("POST", "/v1/mqtt/accounts", {"role": "node", "name": "taken", "rotate": True})

@@ -92,6 +92,27 @@ services:
       ARMOR_REMOTE_SESSION_TTL_MS: ${ARMOR_REMOTE_SESSION_TTL_MS:-}
       ARMOR_REMOTE_IDLE_MS: ${ARMOR_REMOTE_IDLE_MS:-}
       ARMOR_ELEVATION_MS: ${ARMOR_ELEVATION_MS:-}
+      # The time zone of the schedules and of the daily summaries (an IANA name such as Europe/Madrid): without it a container keeps UTC.
+      ARMOR_TZ: ${ARMOR_TZ:-}
+      ARMOR_HEARTBEAT_URL: ${ARMOR_HEARTBEAT_URL:-}
+      ARMOR_METRICS_TOKEN: ${ARMOR_METRICS_TOKEN:-}
+      ARMOR_HOMEASSISTANT_URL: ${ARMOR_HOMEASSISTANT_URL:-}
+      ARMOR_HOMEASSISTANT_WEBHOOK_ID: ${ARMOR_HOMEASSISTANT_WEBHOOK_ID:-}
+      ARMOR_FCM_SERVICE_ACCOUNT: ${ARMOR_FCM_SERVICE_ACCOUNT:-}
+      ARMOR_FCM_DATA_ONLY: ${ARMOR_FCM_DATA_ONLY:-}
+      ARMOR_FCM_APPLE_NOTICE: ${ARMOR_FCM_APPLE_NOTICE:-}
+      ARMOR_DAILY_LOG_SENSORS: ${ARMOR_DAILY_LOG_SENSORS:-}
+      ARMOR_LOGIN_ALERTS: ${ARMOR_LOGIN_ALERTS:-}
+      ARMOR_GEOIP_DB: ${ARMOR_GEOIP_DB:-}
+      ARMOR_BATTERY_WRITE: ${ARMOR_BATTERY_WRITE:-}
+      ARMOR_PANEL_ORIGIN: ${ARMOR_PANEL_ORIGIN:-}
+      ARMOR_PANEL_VOICE: ${ARMOR_PANEL_VOICE:-}
+      ARMOR_PANEL_SILENCE: ${ARMOR_PANEL_SILENCE:-}
+      ARMOR_CAMERA_DISCOVERY_CIDR: ${ARMOR_CAMERA_DISCOVERY_CIDR:-}
+      ARMOR_EVIDENCE_KEY: ${ARMOR_EVIDENCE_KEY:-}
+      ARMOR_AI_TOKEN: ${ARMOR_AI_TOKEN:-}
+      ARMOR_APP_UPDATES: ${ARMOR_APP_UPDATES:-}
+      ARMOR_STRICT_ROUTES: ${ARMOR_STRICT_ROUTES:-}
     depends_on:
       broker: { condition: service_started }
     # The server reaches out: the alarms to Telegram and the webhook, the cameras of the LAN, the releases of GitHub for the nodes' updates and the inspection of the router. No port of

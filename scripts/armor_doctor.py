@@ -13,6 +13,9 @@
   line of the kind that is missing is a warning (the opt-in switches of ``mqtt_identity.sh`` add lines on purpose, so a line beyond the kind is reported, not judged);
 * with ``--server-url`` (and the operator token in the environment variable ``ARMOR_DOCTOR_TOKEN``, never on the command line and never printed): the version of the
   contract each node reports against the one the server speaks, so a node on an older contract is named;
+* the certificates of the broker (``etc/mosquitto/tls/server.pem``) and of the local HTTPS address (``etc/https/fullchain.pem``): one that ended fails, one that ends within
+  30 days is a warning;
+* the daily backup, when the installation has one: a newest archive without its ``.sha256`` (it did not finish) or older than two days fails;
 * the free space of the disk of the prefix.
 
 It only reads. No value is printed, nor the length of one: a line says "too short", not how short. Exit 0 when nothing failed, 1 when something failed, 2 for a wrong
@@ -28,14 +31,19 @@ import json
 import os
 import re
 import shutil
+import ssl
 import stat
+import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import Any, Callable
 
 DEFAULT_PREFIX = "/opt/armor"
 DEFAULT_MIN_TOKEN = 24
 DEFAULT_MIN_FREE_MB = 500
+CERT_WARN_DAYS = 30
+CERTIFICATES = (("etc/mosquitto/tls/server.pem", "armor_mqtt_tls.sh renew"), ("etc/https/fullchain.pem", "renew it from Studio"))
 SECRET_NAME = re.compile(r"(TOKEN|PASSWORD|KEY|SECRET)$")
 MAX_ENV_BYTES = 256 * 1024
 
@@ -205,6 +213,53 @@ def _http_json(url: str, token: str) -> Any:
         return json.loads(answer.read(2_000_000).decode("utf-8"))
 
 
+def certificate_end(path: Path) -> float | None:
+    """When a certificate ends (seconds since 1970), or None when openssl cannot say."""
+    try:
+        done = subprocess.run(["openssl", "x509", "-in", str(path), "-noout", "-enddate"], capture_output=True, text=True, timeout=20, check=False)
+        return float(ssl.cert_time_to_seconds(done.stdout.strip().removeprefix("notAfter="))) if done.returncode == 0 else None
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return None
+
+
+def certificate_findings(prefix: Path, add: Callable[[str, str, str], None]) -> None:
+    for name, cure in CERTIFICATES:
+        path = prefix / name
+        try:
+            if not path.is_file():
+                continue
+        except OSError:
+            continue
+        end = certificate_end(path)
+        if end is None:
+            add("warn", name, "its end date could not be read (openssl, or the rights to the file)")
+            continue
+        days = int((end - time.time()) // 86400)
+        if days < 0:
+            add("fail", name, f"the certificate has ended: what uses it cannot connect ({cure})")
+        elif days < CERT_WARN_DAYS:
+            add("warn", name, f"the certificate ends within {days + 1} day(s) ({cure})")
+        else:
+            add("ok", name, f"the certificate is good for more than {CERT_WARN_DAYS} days")
+
+
+def backup_findings(prefix: Path, add: Callable[[str, str, str], None]) -> None:
+    if not (prefix / "etc" / "armor.backup.passphrase").exists():
+        return
+    try:
+        archives = sorted((path for folder in ("backups", "backups-settings") for path in (prefix / folder).glob("armor-data-*.tar.gz.enc")), key=lambda path: path.name)
+        if not archives:
+            add("warn", "backup", "there is no backup yet (systemctl start armor-backup)")
+        elif not Path(str(archives[-1]) + ".sha256").is_file():
+            add("fail", "backup", "the newest archive was never verified: the last backup did not finish (journalctl -u armor-backup)")
+        elif time.time() - archives[-1].stat().st_mtime > 2 * 86400:
+            add("fail", "backup", "the newest backup is more than two days old (journalctl -u armor-backup)")
+        else:
+            add("ok", "backup", "the newest backup is recent and was verified")
+    except OSError as error:
+        add("warn", "backup", f"the backups could not be looked at ({type(error).__name__}): run as root")
+
+
 def diagnose(prefix: Path, min_token: int = DEFAULT_MIN_TOKEN, min_free_mb: int = DEFAULT_MIN_FREE_MB, mosquitto_conf: Path | None = None) -> list[tuple[str, str, str]]:
     """A list of (level, subject, message); level is ok, warn or fail."""
     found: list[tuple[str, str, str]] = []
@@ -293,6 +348,8 @@ def diagnose(prefix: Path, min_token: int = DEFAULT_MIN_TOKEN, min_free_mb: int 
         stale = sorted(listener_ports(conf) & set(old))
         for number in stale:
             add("warn", conf.name, f"listens on port {number} of the old Docker numbering; the {old[number][0]} is now on {old[number][1]}: change the listener and the address the nodes use")
+    certificate_findings(prefix, add)
+    backup_findings(prefix, add)
     try:
         free_mb = shutil.disk_usage(prefix).free // (1024 * 1024)
         add("ok" if free_mb >= min_free_mb else "warn", str(prefix), "enough free space" if free_mb >= min_free_mb else f"less than {min_free_mb} MB free: an update or a backup may not fit")

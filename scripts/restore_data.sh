@@ -4,21 +4,25 @@
 #
 # Without --apply it only lists what the archive holds. With --apply it restores
 # into --data-dir; an existing, non-empty data directory is never overwritten or
-# deleted: it is renamed to <dir>.before-restore-<time> first. Stop armor-server
-# before restoring.
+# deleted: it is renamed to <dir>.before-restore-<time>, and only once the whole
+# archive has been unpacked next to it. Stop armor-server before restoring: it is
+# refused while that service runs.
 set -euo pipefail
 
 usage() {
   cat <<'USAGE'
-Usage: restore_data.sh --file ARCHIVE --data-dir DIR --passphrase-file FILE [--apply] [--volumes-to DIR]
+Usage: restore_data.sh --file ARCHIVE --data-dir DIR --passphrase-file FILE [--apply] [--volumes-to DIR] [--etc-to DIR] [--while-running]
 
   --volumes-to  with --apply: also put the tar of each Docker volume that the backup holds
                 (made with --compose-volume) in DIR; put one back with
                 docker run --rm -i -v NAME:/volume busybox tar -C /volume -xf - < DIR/NAME.tar
+  --etc-to      with --apply: put the settings that the backup holds (made with --etc-dir) in DIR; they are
+                never written over the live ones: copy what you need from there
+  --while-running  restore even though armor-server is active (only for a folder it does not use)
 USAGE
 }
 
-FILE="" DATA_DIR="" PASS_FILE="" APPLY=0 VOLUMES_TO=""
+FILE="" DATA_DIR="" PASS_FILE="" APPLY=0 VOLUMES_TO="" ETC_TO="" WHILE_RUNNING=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --file) FILE="${2:-}"; shift 2 ;;
@@ -26,6 +30,8 @@ while [[ $# -gt 0 ]]; do
     --passphrase-file) PASS_FILE="${2:-}"; shift 2 ;;
     --apply) APPLY=1; shift ;;
     --volumes-to) VOLUMES_TO="${2:-}"; shift 2 ;;
+    --etc-to) ETC_TO="${2:-}"; shift 2 ;;
+    --while-running) WHILE_RUNNING=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *) echo "unknown option: $1" >&2; usage >&2; exit 2 ;;
   esac
@@ -55,17 +61,32 @@ PARENT="$(cd "$(dirname "$DATA_DIR")" && pwd)"
 BASE="$(basename "$DATA_DIR")"
 FIRST="${LISTING%%$'\n'*}"
 ARCHIVE_BASE="${FIRST%%/*}"
-[[ "$ARCHIVE_BASE" != "armor-volumes" ]] || { echo "the archive does not start with a data directory" >&2; exit 1; }
+[[ "$ARCHIVE_BASE" != "armor-volumes" && "$ARCHIVE_BASE" != "armor-etc" ]] || { echo "the archive does not start with a data directory" >&2; exit 1; }
+if [[ "$WHILE_RUNNING" -ne 1 ]] && command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet armor-server 2>/dev/null; then
+  echo "armor-server is running: stop it first (sudo systemctl stop armor-server)" >&2; exit 1
+fi
+# The whole archive is unpacked next to the data before anything is moved: a failure half way (no room, a damaged disk) leaves the data where it was.
+TMP="$(mktemp -d "$PARENT/.armor-restore.XXXXXX")"
+trap 'rm -rf -- "$TMP"' EXIT
+decrypt | tar -xzf - -C "$TMP" || { echo "the archive could not be unpacked: the data directory was not touched" >&2; exit 1; }
+[[ -d "$TMP/$ARCHIVE_BASE" ]] || { echo "the archive does not hold a data directory" >&2; exit 1; }
+MOVED=""
 if [[ -d "$DATA_DIR" && -n "$(ls -A "$DATA_DIR" 2>/dev/null)" ]]; then
   MOVED="$PARENT/$BASE.before-restore-$(date -u +%Y%m%dT%H%M%SZ)"
   mv -- "$DATA_DIR" "$MOVED"
   echo "the previous data directory was kept at $MOVED"
+elif [[ -d "$DATA_DIR" ]]; then
+  rmdir -- "$DATA_DIR"
 fi
-TMP="$(mktemp -d "$PARENT/.armor-restore.XXXXXX")"
-trap 'rm -rf -- "$TMP"' EXIT
-decrypt | tar -xzf - -C "$TMP"
-mkdir -p "$DATA_DIR"
-cp -a "$TMP/$ARCHIVE_BASE/." "$DATA_DIR/"
+if ! mv -- "$TMP/$ARCHIVE_BASE" "$DATA_DIR"; then
+  [[ -z "$MOVED" ]] || mv -- "$MOVED" "$DATA_DIR"
+  echo "the restored data could not be put in place" >&2; exit 1
+fi
+if [[ -n "$ETC_TO" && -d "$TMP/armor-etc" ]]; then
+  ( umask 077; mkdir -p "$ETC_TO" )
+  cp -a "$TMP/armor-etc/." "$ETC_TO/"
+  echo "the settings were put in $ETC_TO"
+fi
 if [[ -n "$VOLUMES_TO" && -d "$TMP/armor-volumes" ]]; then
   mkdir -p "$VOLUMES_TO"
   cp -a "$TMP/armor-volumes/." "$VOLUMES_TO/"
