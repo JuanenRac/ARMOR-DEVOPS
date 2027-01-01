@@ -491,6 +491,38 @@ class UpdateBundleTest(unittest.TestCase):
         self.assertEqual(self.bundle.view(self.agent)["report"]["error"], "run_interrupted")
         self.assertEqual(self.bundle.recover(self.agent), "")
 
+    def cut_while_restarting(self, boot: str) -> Path:
+        private = self.prefix / "update-bundle"
+        private.mkdir()
+        boot_file = self.root / "boot_id"
+        boot_file.write_text("this-start\n", encoding="ascii")
+        os.environ["ARMOR_BOOT_ID_FILE"] = str(boot_file)
+        self.addCleanup(lambda: os.environ.pop("ARMOR_BOOT_ID_FILE", None))
+        (private / "journal.json").write_text(json.dumps({"phase": "restarting_helper", "at": int(time.time()), "boot": boot, "before": [], "entries": []}), encoding="utf-8")
+        (private / "report.json").write_text(json.dumps({"name": "spring", "state": "restarting_helper", "components": []}), encoding="utf-8")
+        return private / "journal.json"
+
+    def test_a_restart_of_the_machine_while_the_helper_is_watched_closes_the_run(self) -> None:
+        journal = self.cut_while_restarting("another-start")
+        self.assertEqual(self.bundle.recover(self.agent), "done")          # the watcher did not outlive the machine
+        self.assertFalse(journal.exists())
+
+    def test_a_watcher_that_disappears_is_not_waited_for_for_ever(self) -> None:
+        original = self.bundle.WATCH_STALE_SECONDS
+        self.addCleanup(lambda: setattr(self.bundle, "WATCH_STALE_SECONDS", original))
+        self.bundle.WATCH_STALE_SECONDS = 2
+        journal = self.cut_while_restarting("this-start")
+        self.assertEqual(self.bundle.recover(self.agent), "")
+        deadline = time.time() + 15
+        while journal.exists() and time.time() < deadline:
+            time.sleep(0.2)
+        self.assertFalse(journal.exists(), "the helper looks again once the time of the watcher is over")
+
+    def test_the_settings_and_the_data_are_copied_aside_before_a_bundle_changes_a_program(self) -> None:
+        self.put(self.prefix / "data" / "state.json", "{}")
+        self.assertEqual(self.run_install(self.look(self.make(self.NEW)))["state"], "done")
+        self.assertEqual(len(list((self.prefix / "backups-update").glob("before-update-*.tar.gz"))), 1)
+
     # ---- the helper scripts replace the helper ----
     def scripts(self, version: str, helper: bytes | None = None) -> dict[str, bytes]:
         return {"scripts/armor_maintenance_agent.py": helper or (HERE / "armor_maintenance_agent.py").read_bytes(),

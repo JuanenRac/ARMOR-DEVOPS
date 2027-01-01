@@ -18,6 +18,7 @@ sudo scripts/armor_mqtt_tls.sh status
 * Der **private Schlüssel der Zertifizierungsstelle** wird auf dem Rechner erzeugt und bleibt in `etc/mqtt-ca` (Ordner `0700`, Schlüssel `0600`, nur root). Er liegt nie in einem Repository, nie neben dem Broker und verlässt den Rechner nie. Der Broker erhält nur seinen eigenen Schlüssel.
 * `setup` startet den Broker neu (ein neuer Listener braucht einen Neustart): Die Knoten verbinden sich in wenigen Sekunden neu. Der unverschlüsselte Port bleibt unberührt.
 * Wiederholtes `setup` ändert nichts, was noch gut ist. Es erstellt ein **neues Broker-Zertifikat mit derselben Zertifizierungsstelle**, wenn sich die Adressen ändern oder weniger als 30 Tage übrig sind (das Broker-Zertifikat gilt zwei Jahre). Weil die Stelle dieselbe ist, **müssen die Knoten nicht angefasst werden**. Die Zertifizierungsstelle gilt zehn Jahre.
+* `setup` aus der installierten Kopie (`/opt/armor/bin/armor_mqtt_tls.sh`) legt außerdem einen täglichen Timer an, der `renew` ausführt: Bleiben weniger als 30 Tage, entsteht von selbst ein neues Broker-Zertifikat. `--no-auto-renew` lässt ihn weg oder entfernt ihn.
 * Wenn die Host-Firewall dieses Repositorys verwendet wird: Sie kennt nur den unverschlüsselten Port, erlauben Sie `8883/tcp` aus dem Feldnetz selbst.
 
 ## 2. In jedem Knoten

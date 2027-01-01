@@ -382,6 +382,26 @@ if grep -q 'armor/solar/old-2' "$ACL"; then fail "narrow-solar-acl gave a node t
 if run narrow-solar-acl nobody >/dev/null 2>&1; then fail "narrow-solar-acl took a node that does not exist"; fi
 if run narrow-solar-acl 'Bad Node' >/dev/null 2>&1; then fail "narrow-solar-acl took a bad name"; fi
 
+# A screen node is removed like any other.
+run remove hmi-node-h1 >/dev/null || fail "a screen node cannot be removed"
+if grep -q '^user hmi-node-h1$' "$ACL"; then fail "removing the screen node left it there"; fi
+# A bridge may write every device of the house until it is narrowed to its own; only its block changes, and `all` gives the wide line back.
+run add bridge zigbee >/dev/null
+run add bridge shelly >/dev/null
+grep -qx 'topic readwrite armor/device/#' <<<"$(block bridge-zigbee)" || fail "a new bridge does not have the wide line"
+run bridge-scope zigbee porch garage >/dev/null || fail "bridge-scope was refused"
+NARROW="$(block bridge-zigbee)"
+grep -qx 'topic readwrite armor/device/porch/#' <<<"$NARROW" || fail "the bridge lost a device of its own"
+grep -qx 'topic readwrite armor/device/garage/#' <<<"$NARROW" || fail "the bridge lost a device of its own"
+if grep -qx 'topic readwrite armor/device/#' <<<"$NARROW"; then fail "the narrowed bridge keeps the wide line"; fi
+grep -qx 'topic readwrite armor/device/#' <<<"$(block bridge-shelly)" || fail "another bridge was narrowed"
+grep -qx 'topic readwrite armor/device/#' <<<"$(block armor-server)" || fail "the server was narrowed"
+run bridge-scope zigbee all >/dev/null
+grep -qx 'topic readwrite armor/device/#' <<<"$(block bridge-zigbee)" || fail "all did not give the wide line back"
+if grep -q 'armor/device/porch' <<<"$(block bridge-zigbee)"; then fail "all left a device line"; fi
+if run bridge-scope nobody porch >/dev/null 2>&1; then fail "bridge-scope took a bridge that does not exist"; fi
+if run bridge-scope zigbee 'Bad Name' >/dev/null 2>&1; then fail "bridge-scope took a bad device name"; fi
+
 # A broker whose identities were moved to the dynamic-security plugin is not edited through the files it no longer reads: every command is refused, and the files stay as they were.
 BEFORE="$(cat "$ACL")"
 : >"$WORK/prefix/etc/mosquitto/dynamic-security.json"

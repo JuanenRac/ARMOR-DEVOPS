@@ -18,6 +18,7 @@ sudo scripts/armor_mqtt_tls.sh status
 * La **clave privada de la autoridad** se crea en la máquina y se queda en `etc/mqtt-ca` (carpeta `0700`, clave `0600`, solo root). Nunca está en un repositorio, nunca junto al broker y nunca sale de la máquina. El broker recibe únicamente su propia clave.
 * `setup` reinicia el broker (un listener nuevo necesita reinicio): los nodos se reconectan en unos segundos. El puerto sin cifrar no se toca.
 * Ejecutar `setup` otra vez no cambia nada que siga siendo válido. Crea un **certificado de broker nuevo con la misma autoridad** cuando cambian las direcciones o quedan menos de 30 días (el certificado del broker dura dos años). Como la autoridad es la misma, **no hay que tocar los nodos**. La autoridad dura diez años.
+* `setup` ejecutado desde la copia instalada (`/opt/armor/bin/armor_mqtt_tls.sh`) añade además un temporizador diario que ejecuta `renew`: hace solo un certificado de broker nuevo cuando quedan menos de 30 días. `--no-auto-renew` no lo pone, o lo quita.
 * Si usas el cortafuegos de este repositorio, solo conoce el puerto sin cifrar: permite tú mismo `8883/tcp` desde la red de campo.
 
 ## 2. En cada nodo

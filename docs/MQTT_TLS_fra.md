@@ -18,6 +18,7 @@ sudo scripts/armor_mqtt_tls.sh status
 * La **clé privée de l'autorité** est créée sur la machine et reste dans `etc/mqtt-ca` (dossier `0700`, clé `0600`, root seulement). Elle n'est jamais dans un dépôt, jamais à côté du broker et ne quitte jamais la machine. Le broker ne reçoit que sa propre clé.
 * `setup` redémarre le broker (un nouveau listener demande un redémarrage) : les nœuds se reconnectent en quelques secondes. Le port non chiffré n'est pas touché.
 * Relancer `setup` ne change rien de ce qui est encore bon. Il crée un **nouveau certificat de broker avec la même autorité** quand les adresses changent ou qu'il reste moins de 30 jours (le certificat du broker dure deux ans). L'autorité étant la même, **il n'y a pas à toucher aux nœuds**. L'autorité dure dix ans.
+* `setup` lancé depuis la copie installée (`/opt/armor/bin/armor_mqtt_tls.sh`) ajoute aussi une minuterie quotidienne qui lance `renew` : elle crée seule un nouveau certificat de broker quand il reste moins de 30 jours. `--no-auto-renew` ne la met pas, ou la retire.
 * Si le pare-feu de l'hôte de ce dépôt est utilisé, il ne connaît que le port non chiffré : autorisez vous-même `8883/tcp` depuis le réseau de terrain.
 
 ## 2. Dans chaque nœud

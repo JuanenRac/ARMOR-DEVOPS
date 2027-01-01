@@ -45,10 +45,15 @@ scripts/restore_data.sh --file armor-data-….tar.gz.enc --data-dir /opt/armor/d
 sudo systemctl start armor-server
 ```
 
-A wrong passphrase, a damaged archive or an archive with unsafe paths is refused. An existing data
-directory is never overwritten: it is renamed to `data.before-restore-<time>` first. After restoring,
+A wrong passphrase, a damaged archive or an archive with unsafe paths is refused, and so is `--apply`
+while `armor-server` runs. An existing data directory is never overwritten: once the whole archive has
+been unpacked it is renamed to `data.before-restore-<time>`. After restoring,
 check the ownership of the directory matches the service user. `scripts/test_backup.sh` exercises
 backup, wrong passphrase, dry run, restore over existing data and a damaged archive.
+
+`--etc-dir DIR` also backs up the settings of the installation, and `restore_data.sh --etc-to DIR` gets them
+back. The choices of the installer, the copy made before an update and going back are in
+[RECOVERY](RECOVERY.md).
 
 ## TLS
 

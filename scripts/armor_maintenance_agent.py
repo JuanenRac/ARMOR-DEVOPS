@@ -87,7 +87,11 @@ COMPONENTS: dict[str, dict[str, object]] = {
 }
 ORDER = ["server", "studio", "network", "ai", "voice", "devops"]
 # The files of the helper scripts a `devops` package puts in bin/.
-SCRIPT_FILES = ("armor_admin_agent.py", "armor_maintenance_agent.py", "armor_update_bundle.py", "mqtt_identity.sh", "armor_server.acl", "backup_data.sh", "armor_wireguard.sh", "armor_ddns.sh", "armor_mqtt_tls.sh", "VERSION")
+SCRIPT_FILES = ("armor_admin_agent.py", "armor_maintenance_agent.py", "armor_update_bundle.py", "mqtt_identity.sh", "armor_server.acl", "backup_data.sh", "restore_data.sh", "armor_wireguard.sh", "armor_ddns.sh",
+                "armor_mqtt_tls.sh", "armor_lan_cert.py", "armor_doctor.py", "armor_dynsec.py", "firewall_core.sh", "VERSION")
+# Before an update changes a program, the settings and the data are copied aside (only root reads them). ARMOR_MAINT_PRE_UPDATE_BACKUP in armor.maint.env is how many copies are kept; 0 turns it off.
+DATA_COPIES_DEFAULT = 3
+DATA_COPY_SKIP = ("data/media", "data/maintenance/npm-home")
 # Release folders that are never pruned while an update from a signed file runs: they are what it goes back to.
 PRUNE_PROTECT: set[Path] = set()
 
@@ -589,6 +593,55 @@ def systemctl(*arguments: str, timeout: float = 90.0) -> subprocess.CompletedPro
     return subprocess.run([SYSTEMCTL, *arguments], capture_output=True, text=True, timeout=timeout, check=False)
 
 
+def restart_service(unit: str) -> bool:
+    """Restarts a service. One that takes longer than the time limit counts as not well, so that the caller goes back instead of ending half way."""
+    try:
+        systemctl("restart", unit)
+    except subprocess.TimeoutExpired:
+        return False
+    return True
+
+
+def data_copies_kept() -> int:
+    value = read_settings(MAINT_ENV).get("ARMOR_MAINT_PRE_UPDATE_BACKUP", "").strip()
+    return int(value) if re.fullmatch(r"\d{1,2}", value) else DATA_COPIES_DEFAULT
+
+
+def data_copies() -> list[Path]:
+    """The copies made before an update, the oldest first."""
+    return sorted((PREFIX / "backups-update").glob("before-update-*.tar.gz"), key=lambda path: path.name)
+
+
+def copy_data_before_update(job: Job) -> None:
+    """The settings and the data as they are before an update, in one archive only root reads: going back to the old program does not bring back data the new one changed.
+    Recordings and the cache of npm are left out. When the copy cannot be made, nothing is updated."""
+    keep = data_copies_kept()
+    sources = [name for name in ("etc", "data") if (PREFIX / name).is_dir()]
+    if keep == 0 or not sources:
+        return
+    folder = PREFIX / "backups-update"
+    target = folder / f"before-update-{time.strftime('%Y%m%d-%H%M%S')}.tar.gz"
+    partial = target.with_name(target.name + ".part")
+    try:
+        folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+        folder.chmod(0o700)
+        partial.unlink(missing_ok=True)
+        os.close(os.open(partial, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600))
+        excludes = [f"--exclude={name}" for name in DATA_COPY_SKIP] + ["--exclude=*.tmp"]
+        made = subprocess.run(["tar", "-czf", str(partial), "-C", str(PREFIX), *excludes, *sources], capture_output=True, timeout=900, check=False)
+        # 1 is "a file changed while it was read" (the services are running): the archive is whole and is checked below.
+        if made.returncode not in (0, 1) or subprocess.run(["tar", "-tzf", str(partial)], capture_output=True, timeout=900, check=False).returncode != 0:
+            raise OSError("tar failed")
+        os.replace(partial, target)
+    except (OSError, subprocess.TimeoutExpired):
+        partial.unlink(missing_ok=True)
+        job.say("the settings and the data could not be copied aside: nothing is updated (free some room, or set ARMOR_MAINT_PRE_UPDATE_BACKUP=0 to update without the copy)")
+        raise Refused(507, "data_backup_failed") from None
+    job.say(f"the settings and the data are kept in {target}")
+    for old in data_copies()[:-keep]:
+        old.unlink(missing_ok=True)
+
+
 def healthy(component: str, unit: str, wait: float = 40.0) -> bool:
     """Is the service well after the restart? The server answers /healthz; the others must stay active for a few seconds."""
     deadline = time.time() + wait
@@ -832,11 +885,16 @@ def build_release_dir(job: Job, component: str, staged: Path, version: str, made
         old_lock = (current / "server" / "package-lock.json")
         if (source / "package-lock.json").exists() and old_lock.exists() and lock_fingerprint(old_lock) != lock_fingerprint(source / "package-lock.json"):
             job.say("the dependencies changed: npm ci --omit=dev")
-            npm_home = DATA_DIR / "npm-home"
+            npm_home = PREFIX / ".npm"
             npm_home.mkdir(parents=True, exist_ok=True)
-            # The unit runs with ProtectHome=true, so the home of root cannot be used: npm gets its own writable home and cache.
-            npm_env = {**os.environ, "HOME": str(npm_home), "npm_config_cache": str(npm_home / "cache"), "npm_config_update_notifier": "false", "npm_config_fund": "false", "npm_config_audit": "false"}
-            done = subprocess.run(["npm", "ci", "--omit=dev"], cwd=target / "server", capture_output=True, text=True, timeout=900, check=False, env=npm_env)
+            # As the installer does: the account of the service, never root, and without running the scripts of the packages.
+            own(npm_home, "armor")
+            own(target, "armor")
+            account: dict[str, Any] = {"user": "armor", "group": "armor", "extra_groups": []} if hasattr(os, "geteuid") and os.geteuid() == 0 else {}
+            # The unit runs with ProtectHome=true, so the home of root cannot be used: npm gets its own writable home and cache. The tokens of the helper are not passed on.
+            npm_env = {**{key: value for key, value in os.environ.items() if not key.startswith("ARMOR_")},
+                       "HOME": str(npm_home), "npm_config_cache": str(npm_home / "cache"), "npm_config_update_notifier": "false", "npm_config_fund": "false", "npm_config_audit": "false"}
+            done = subprocess.run(["npm", "ci", "--omit=dev", "--ignore-scripts"], cwd=target / "server", capture_output=True, text=True, timeout=900, check=False, env=npm_env, **account)
             if done.returncode != 0:
                 tail = [line for line in (done.stderr or done.stdout or "").splitlines() if line.strip()][-3:]
                 for line in tail:
@@ -859,13 +917,13 @@ def build_release_dir(job: Job, component: str, staged: Path, version: str, made
     previous = os.readlink(PREFIX / "current")
     job.say("switching `current` and restarting " + unit)
     point_current(target)
-    systemctl("restart", unit)
+    restarted = restart_service(unit)
     job.step("restart", "done")
     job.step("check", "running", 20)
-    if not healthy(component, unit):
+    if not restarted or not healthy(component, unit):
         job.say("it does not answer: putting the previous release back")
         point_current(previous)
-        systemctl("restart", unit)
+        restart_service(unit)
         raise Refused(500, "unhealthy_rolled_back")
     job.step("check", "done")
     prune_old(PREFIX / "releases", protect=(target, PREFIX / "current"))
@@ -882,11 +940,13 @@ def replace_tree(job: Job, component: str, staged: Path, defer_restart: bool = F
     stamp = time.strftime("%Y%m%d-%H%M%S")
     backup = PREFIX / "releases-old" / f"maint-{component}-{stamp}"
     job.step("install", "running", 10)
+    # Checked before a copy folder exists: an empty one would be the newest, and "go back" would trust it.
+    needed = {"python-package": staged / "src" / str(info.get("package", "")), "python": staged / "src"}.get(kind, staged / "scripts")
+    if not needed.is_dir() or not any(needed.iterdir()):
+        raise Refused(422, "bad_archive")
     backup.mkdir(parents=True, exist_ok=True)
     if kind == "python-package":
-        package = staged / "src" / str(info["package"])
-        if not package.is_dir():
-            raise Refused(422, "bad_archive")
+        package = needed
         if target.exists():
             shutil.copytree(target, backup / target.name)
             shutil.rmtree(target)
@@ -906,9 +966,7 @@ def replace_tree(job: Job, component: str, staged: Path, defer_restart: bool = F
                 shutil.copy2(source, destination)
         own(target, "armor")
     else:                                                                     # scripts
-        scripts = staged / "scripts"
-        if not scripts.is_dir():
-            raise Refused(422, "bad_archive")
+        scripts = needed
         for name in SCRIPT_FILES:
             source = scripts / name
             if not source.exists():
@@ -919,6 +977,9 @@ def replace_tree(job: Job, component: str, staged: Path, defer_restart: bool = F
             shutil.copy2(source, destination)
             destination.chmod(0o755 if name.endswith((".py", ".sh")) else 0o644)
     job.step("install", "done")
+    kept = any(backup.iterdir())
+    if not kept:
+        backup.rmdir()                                  # a first installation: there is nothing to go back to
     job.step("restart", "running", 10)
     if defer_restart:
         job.step("restart", "done")
@@ -930,12 +991,14 @@ def replace_tree(job: Job, component: str, staged: Path, defer_restart: bool = F
         job.step("restart", "done")
         job.step("check", "skipped")
         return {"backup": backup.name}
-    systemctl("restart", unit)
+    restarted = restart_service(unit)
     job.step("restart", "done")
     job.step("check", "running", 20)
-    if not healthy(component, unit, wait=25.0):
+    if not restarted or not healthy(component, unit, wait=25.0):
         job.say("the service is not well: putting what was there back")
-        if kind == "python-package":
+        if not kept:
+            pass
+        elif kind == "python-package":
             shutil.rmtree(target, ignore_errors=True)
             shutil.copytree(backup / target.name, target)
         else:
@@ -945,7 +1008,8 @@ def replace_tree(job: Job, component: str, staged: Path, defer_restart: bool = F
                     if destination.is_dir():
                         shutil.rmtree(destination)
                     shutil.move(str(backup / name), str(destination))
-        systemctl("restart", unit)
+        shutil.rmtree(backup, ignore_errors=True)       # its content is in place again: "go back" must not offer what is already running
+        restart_service(unit)
         raise Refused(500, "unhealthy_rolled_back")
     job.step("check", "done")
     prune_old(PREFIX / "releases-old", f"maint-{component}-")
@@ -963,6 +1027,7 @@ def update_job(components: list[str], force: bool) -> Job:
         with WORK:
             failed = ""
             results: dict[str, object] = {}
+            data_kept = False
             for component in components:
                 prefix = f"{component}."
                 job.say(f"--- {component} ---")
@@ -983,6 +1048,9 @@ def update_job(components: list[str], force: bool) -> Job:
                         scoped = ScopedJob(job, prefix)
                         staged = fetch_asset(scoped, component, release, Path(work_dir))  # type: ignore[arg-type]
                         info = COMPONENTS[component]
+                        if not data_kept and info["kind"] != "scripts":
+                            copy_data_before_update(job)
+                            data_kept = True
                         results[component] = (install_release_dir(scoped, component, staged, str(release["version"])) if info["kind"] == "release-dir"  # type: ignore[arg-type]
                                               else replace_tree(scoped, component, staged))  # type: ignore[arg-type]
                     job.say(f"{component} is now at {release['version']}")
@@ -1018,6 +1086,66 @@ class ScopedJob:
         self.job.step(self.prefix + step_id, state, percent)
 
 
+def part_version(folder: Path, part: str) -> str:
+    """The version of the server or of Studio inside a release folder ("" when it does not say)."""
+    where = folder / "server" / "package.json" if part == "server" else folder / "studio" / "dist" / "version.json"
+    return clean_version(str(read_json(where).get("version", "")))
+
+
+def choose_release(part: str) -> Path:
+    """The newest older release that did not fail and holds ANOTHER version of the part asked for: server and Studio share a folder, and the one just before may differ only in the other."""
+    current = (PREFIX / "current").resolve()
+    now = part_version(current, part)
+    releases = sorted((entry for entry in (PREFIX / "releases").iterdir() if entry.is_dir()), key=lambda entry: entry.name)   # named by the time they were made
+    older = [entry for entry in releases if entry.name < current.name and not (entry / FAILED_MARK).exists() and (not now or part_version(entry, part) != now)]
+    if not older:
+        raise Refused(404, "nothing_to_go_back_to")
+    return older[-1]
+
+
+def release_with_old_part(job: Job, part: str, chosen: Path) -> Path:
+    """What `current` must point to so that only `part` goes back: the chosen folder itself when the other part is the same there, or a new folder made of the running one with that
+    part taken from it. The new one is named after the chosen one, so that "go back" again looks further back and not at what was just left."""
+    current = (PREFIX / "current").resolve()
+    other = "studio" if part == "server" else "server"
+    if not (chosen / part).is_dir() or part_version(chosen, other) == part_version(current, other):
+        return chosen
+    target = chosen.with_name(chosen.name + "+back")
+    number = 1
+    while target.exists():
+        number += 1
+        target = chosen.with_name(f"{chosen.name}+back{number}")
+    shutil.copytree(current, target, symlinks=True, copy_function=link_or_copy)
+    (target / FAILED_MARK).unlink(missing_ok=True)
+    shutil.rmtree(target / part, ignore_errors=True)
+    shutil.copytree(chosen / part, target / part, symlinks=True, copy_function=link_or_copy)
+    own(target, "armor")
+    job.say(f"only the {part} goes back: {target.name} keeps the {other} that is running")
+    return target
+
+
+def usable_copy(info: dict[str, object], entry: Path) -> bool:
+    """Whether a copy set aside holds the program: an empty or partial one must never replace what is installed."""
+    kind = str(info["kind"])
+    folder = entry / Path(str(info["target"])).name if kind == "python-package" else entry / "src" if kind == "python" else entry
+    return folder.is_dir() and any(folder.iterdir())
+
+
+def restore_copy(source: Path, destination: Path) -> None:
+    """Puts one file or folder of a copy back: it is copied next to its place first, and only then takes it."""
+    fresh = destination.with_name(destination.name + ".restore")
+    if fresh.is_dir():
+        shutil.rmtree(fresh)
+    fresh.unlink(missing_ok=True)
+    if source.is_dir():
+        shutil.copytree(source, fresh)
+    else:
+        shutil.copy2(source, fresh)
+    if destination.is_dir():
+        shutil.rmtree(destination)
+    os.replace(fresh, destination)
+
+
 def rollback_job(component: str) -> Job:
     job = Job("rollback", [(f"{component}.restore", f"{component}: put the previous one back"), (f"{component}.check", f"{component}: check it works")], label=component)
     remember(job)
@@ -1029,46 +1157,39 @@ def rollback_job(component: str) -> Job:
                 unit = str(info["service"])
                 job.step(f"{component}.restore", "running", 20)
                 if info["kind"] == "release-dir":
-                    releases = sorted((entry for entry in (PREFIX / "releases").iterdir() if entry.is_dir()), key=lambda entry: entry.name)   # named by the time they were made
-                    current = (PREFIX / "current").resolve()
-                    older = [entry for entry in releases if entry.name < current.name and not (entry / FAILED_MARK).exists()]
-                    if not older:
-                        raise Refused(404, "nothing_to_go_back_to")
+                    source = choose_release(str(info["part"]))
                     running = os.readlink(PREFIX / "current")
-                    chosen = older[-1]
+                    chosen = release_with_old_part(job, str(info["part"]), source)
                     point_current(chosen)
-                    job.say(f"`current` points to {older[-1].name} again")
+                    job.say(f"`current` points to {chosen.name} again")
                 else:
-                    backups = sorted((entry for entry in (PREFIX / "releases-old").glob(f"maint-{component}-*") if entry.is_dir()), key=lambda entry: entry.name)
+                    backups = sorted((entry for entry in (PREFIX / "releases-old").glob(f"maint-{component}-*") if entry.is_dir() and usable_copy(info, entry)), key=lambda entry: entry.name)
                     if not backups:
                         raise Refused(404, "nothing_to_go_back_to")
                     backup = backups[-1]
                     target = PREFIX / str(info["target"])
                     if info["kind"] == "python-package":
-                        shutil.rmtree(target, ignore_errors=True)
-                        shutil.copytree(backup / target.name, target)
+                        restore_copy(backup / target.name, target)
                     else:
                         for entry in backup.iterdir():
-                            destination = (target / entry.name)
-                            if destination.is_dir():
-                                shutil.rmtree(destination)
-                            if entry.is_dir():
-                                shutil.copytree(entry, destination)
-                            else:
-                                shutil.copy2(entry, destination)
+                            restore_copy(entry, target / entry.name)
                     job.say(f"restored from {backup.name}")
                 job.step(f"{component}.restore", "done")
-                systemctl("restart", unit)
+                restarted = restart_service(unit)
                 job.step(f"{component}.check", "running", 30)
-                if not healthy(component, unit, wait=25.0):
+                if not restarted or not healthy(component, unit, wait=25.0):
                     if info["kind"] != "release-dir":
                         raise Refused(500, "unhealthy")
                     job.say("it does not answer: putting back the release that was running")
-                    (chosen / FAILED_MARK).touch()
+                    (source / FAILED_MARK).touch()
                     point_current(running)
-                    systemctl("restart", unit)
+                    restart_service(unit)
+                    if chosen != source:
+                        shutil.rmtree(chosen, ignore_errors=True)
                     raise Refused(500, "unhealthy_rolled_back")
                 job.step(f"{component}.check", "done")
+                if info["kind"] != "scripts" and data_copies():
+                    job.say(f"the settings and the data as they were before the last update are in {data_copies()[-1]}")
                 job.finish()
             except Refused as refusal:
                 job.say(f"failed: {refusal.code}")

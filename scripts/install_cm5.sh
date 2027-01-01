@@ -30,6 +30,7 @@ STUDIO_PORT="18081"
 HTTPS_CHOICE=""; HTTPS_PORT=""; STUDIO_HTTPS_PORT=""
 MQTT_PORT="18883"
 WITH_MQTT=0
+BACKUP_KEEP=""; BACKUP_COPY_TO=""; BACKUP_SETTINGS=""
 BROKER_AUTH=""      # acl | dynsec | empty (an upgrade keeps what the install had)
 WITH_BACKUP=0
 WITH_ADMIN=0
@@ -81,6 +82,10 @@ Usage: install_cm5.sh --public-host HOST [--apply] [--server-port N] [--studio-p
                  (--network-node-id NAME, default house-1)
   --with-voice   also run the voice gateway (armor-voice, on 127.0.0.1 only): the closed list of sixteen written and spoken commands (arm and disarm are confirmed
                  in two turns; the server asks it and carries out what it accepts, so the phone can send commands as text or voice)
+  --backup-keep N  how many archives the daily backup keeps (14 unless given; 0 keeps every one, until the disk is full)
+  --backup-copy-to DIR  also copy every archive to DIR (a mounted share or an external disk; an absolute path)
+  --backup-settings on|off  also put $PREFIX/etc (secrets, broker accounts, certificate authorities) into the daily backup, so a new disk can be rebuilt without adopting every node again.
+                 Off unless given: the backup then runs as root and its archives go to $PREFIX/backups-settings, which only root reads. All three are remembered by later runs
   --with-backup  a daily encrypted backup of $PREFIX/data (a timer; see scripts/backup_data.sh), kept under $PREFIX/backups
   --https        also serve the server and Studio over HTTPS on ports of their own (default 18443 and 18444), with the certificate of the local authority
                  (scripts/armor_lan_cert.py); the HTTP ports keep answering as before. Off by default; an upgrade keeps what the install had.
@@ -110,6 +115,9 @@ while [[ $# -gt 0 ]]; do
     --mqtt-port) MQTT_PORT="${2:-}"; MQTT_PORT_GIVEN=1; shift 2 ;;
     --broker-auth) BROKER_AUTH="${2:-}"; shift 2 ;;
     --with-backup) WITH_BACKUP=1; shift ;;
+    --backup-keep) BACKUP_KEEP="${2:-}"; shift 2 ;;
+    --backup-copy-to) BACKUP_COPY_TO="${2:-}"; shift 2 ;;
+    --backup-settings) BACKUP_SETTINGS="${2:-}"; shift 2 ;;
     --with-admin) WITH_ADMIN=1; shift ;;
     --with-maintenance) WITH_MAINT=1; shift ;;
     --with-voice) WITH_VOICE=1; shift ;;
@@ -139,6 +147,14 @@ fi
 [[ -z "$BROKER_AUTH" || "$WITH_MQTT" -eq 1 ]] || fail "--broker-auth needs --with-mqtt (it is about the broker's identities)"
 if [[ "$WITH_MQTT" -eq 1 && -z "$BROKER_AUTH" ]]; then BROKER_AUTH="acl"; fi
 [[ -f "$PREFIX/etc/armor.backup.passphrase" ]] && WITH_BACKUP=1
+# The choices about the daily backup are remembered in etc/armor.backup.conf.
+backup_setting() { sed -n "s/^$1=//p" "$PREFIX/etc/armor.backup.conf" 2>/dev/null | head -1 || true; }
+BACKUP_KEEP="${BACKUP_KEEP:-$(backup_setting KEEP)}"; BACKUP_KEEP="${BACKUP_KEEP:-14}"
+BACKUP_COPY_TO="${BACKUP_COPY_TO:-$(backup_setting COPY_TO)}"
+BACKUP_SETTINGS="${BACKUP_SETTINGS:-$(backup_setting SETTINGS)}"; BACKUP_SETTINGS="${BACKUP_SETTINGS:-off}"
+[[ "$BACKUP_KEEP" =~ ^[0-9]{1,4}$ ]] || fail "--backup-keep takes a whole number"
+[[ -z "$BACKUP_COPY_TO" || "$BACKUP_COPY_TO" =~ ^/[A-Za-z0-9._/@+-]+$ ]] || fail "--backup-copy-to takes an absolute path with no spaces"
+[[ "$BACKUP_SETTINGS" == "on" || "$BACKUP_SETTINGS" == "off" ]] || fail "--backup-settings takes on or off"
 [[ -f "$PREFIX/etc/armor.admin.env" ]] && WITH_ADMIN=1
 [[ -f "$PREFIX/etc/armor.maint.env" ]] && WITH_MAINT=1
 # The broker keeps the port it was installed with when --mqtt-port is not repeated (the nodes are configured with it).
@@ -193,6 +209,47 @@ backup_before_own_users() {
   ( umask 077; { [[ -d "$prefix/backups" ]] || install -d -m 0700 "$prefix/backups"; } && tar -czf "$file" -C "$prefix" $( [[ -d "$prefix/etc" ]] && echo etc ) $( [[ -d "$prefix/data" ]] && echo data ) ) || return 2
   chmod 0600 "$file"
   echo "$file"
+}
+# A copy of the settings and the data before an upgrade changes the programs, in backups-update/ (only root reads it): going back to the old program does not bring back data the
+# new one changed. Recordings and the cache of npm are left out; the newest `keep` stay. Nothing for a first install; 2 when the copy cannot be made.
+backup_before_upgrade() {
+  local prefix="$1" stamp="$2" keep="$3" folder file status=0 old parts=()
+  [[ "$keep" -gt 0 && -d "$prefix/current" ]] || return 1
+  [[ ! -d "$prefix/etc" ]] || parts+=(etc)
+  [[ ! -d "$prefix/data" ]] || parts+=(data)
+  [[ ${#parts[@]} -gt 0 ]] || return 1
+  folder="$prefix/backups-update"; file="$folder/before-update-$stamp.tar.gz"
+  ( umask 077; mkdir -p "$folder" ) || return 2
+  chmod 0700 "$folder"
+  ( umask 077; tar -czf "$file.part" -C "$prefix" --exclude=data/media --exclude=data/maintenance/npm-home --exclude='*.tmp' "${parts[@]}" ) || status=$?
+  if [[ "$status" -gt 1 ]] || ! tar -tzf "$file.part" >/dev/null 2>&1; then rm -f -- "$file.part"; return 2; fi
+  mv -f -- "$file.part" "$file"
+  { ls -1 "$folder"/before-update-*.tar.gz | sort -r | tail -n +"$((keep + 1))"; } | while read -r old; do rm -f -- "$old"; done
+  echo "$file"
+}
+# What an upgrade replaces besides `current`: the programs of the voice, observation and network services, the helper scripts and the units. Kept aside while it runs, put back when it fails.
+snapshot_install() {
+  local prefix="$1" units="$2" dest="$3" part
+  mkdir -p "$dest/units"
+  for part in voice ai apps bin; do
+    [[ ! -d "$prefix/$part" ]] || cp -a "$prefix/$part" "$dest/$part" || return 1
+  done
+  for part in "$units"/armor-*.service "$units"/armor-*.timer; do
+    [[ ! -f "$part" ]] || cp -a "$part" "$dest/units/" || return 1
+  done
+}
+restore_install() {
+  local prefix="$1" units="$2" saved="$3" part
+  for part in voice ai apps bin; do
+    rm -rf -- "${prefix:?}/$part"
+    [[ ! -d "$saved/$part" ]] || cp -a "$saved/$part" "$prefix/$part"
+  done
+  for part in "$units"/armor-*.service "$units"/armor-*.timer; do
+    [[ ! -f "$part" || -f "$saved/units/$(basename "$part")" ]] || rm -f -- "$part"      # a unit this run made
+  done
+  for part in "$saved"/units/*; do
+    [[ ! -f "$part" ]] || cp -a "$part" "$units/"
+  done
 }
 [[ "${ARMOR_INSTALL_LIB_ONLY:-0}" == "1" ]] && return 0 2>/dev/null
 
@@ -331,6 +388,33 @@ if [[ "$SHARED_USER" -eq 0 ]]; then
     fi
   done
 fi
+DATA_COPIES="$(sed -n 's/^ARMOR_MAINT_PRE_UPDATE_BACKUP=//p' "$PREFIX/etc/armor.maint.env" 2>/dev/null | head -1 || true)"
+[[ "$DATA_COPIES" =~ ^[0-9]{1,2}$ ]] || DATA_COPIES=3
+if SAVED="$(backup_before_upgrade "$PREFIX" "$STAMP" "$DATA_COPIES")"; then say "kept a copy of the settings and the data before the upgrade: $SAVED"
+elif [[ $? -eq 2 ]]; then fail "could not copy the settings and the data before the upgrade (free some room, or set ARMOR_MAINT_PRE_UPDATE_BACKUP=0 in $PREFIX/etc/armor.maint.env)"; fi
+# From here on an upgrade that stops, for any reason, puts back what it replaced.
+SNAPSHOT=""; SWITCHED=0; DONE=0; PREVIOUS_RELEASE="$(readlink -f "$PREFIX/current" 2>/dev/null || true)"
+undo_upgrade() {
+  [[ -n "$SNAPSHOT" ]] || return 0
+  restore_install "$PREFIX" /etc/systemd/system "$SNAPSHOT" || { say "WARNING: what was there could not be put back; it is kept in $SNAPSHOT"; return 0; }
+  [[ "$SWITCHED" -ne 1 ]] || rollback_current "$PREFIX" "$PREVIOUS_RELEASE" || true
+  rm -rf -- "$SNAPSHOT"; SNAPSHOT=""
+  systemctl daemon-reload || true
+}
+restart_all() {
+  local unit
+  for unit in armor-mosquitto armor-admin armor-maintenance armor-voice armor-network armor-server armor-studio armor-server-ai; do systemctl try-restart "$unit" 2>/dev/null || true; done
+}
+on_exit() {
+  [[ "$DONE" -eq 1 || -z "$SNAPSHOT" ]] && return 0
+  say "the upgrade did not finish: putting back what was there"
+  undo_upgrade; restart_all
+}
+if [[ -n "$PREVIOUS_RELEASE" && -d "$PREVIOUS_RELEASE" ]]; then
+  SNAPSHOT="$(mktemp -d "$PREFIX/.before-upgrade.XXXXXX")"
+  snapshot_install "$PREFIX" /etc/systemd/system "$SNAPSHOT" || fail "could not set aside the programs the upgrade replaces"
+  trap on_exit EXIT
+fi
 # 0751: those users pass through to their own code and folder, and can list nothing
 install -d -o root -g "$SERVICE_USER" -m 0751 "$PREFIX"
 install -d -o root -g "$SERVICE_USER" -m 0750 "$PREFIX/etc"
@@ -365,7 +449,11 @@ EOF
 fi
 
 if [[ "$WITH_BACKUP" -eq 1 ]]; then
-  install -d -o "$SERVICE_USER" -g "$SERVICE_USER" -m 0750 "$PREFIX/backups" "$PREFIX/bin"
+  install -d -o "$SERVICE_USER" -g "$SERVICE_USER" -m 0750 "$PREFIX/backups"
+  install -d -o root -g root -m 0755 "$PREFIX/bin"     # the programs, and with --backup-settings on one of them runs as root: the service account never writes here
+  ( umask 027; printf 'KEEP=%s\nCOPY_TO=%s\nSETTINGS=%s\n' "$BACKUP_KEEP" "$BACKUP_COPY_TO" "$BACKUP_SETTINGS" >"$PREFIX/etc/armor.backup.conf" )
+  [[ "$BACKUP_SETTINGS" != "on" ]] || install -d -o root -g root -m 0700 "$PREFIX/backups-settings"
+  [[ -z "$BACKUP_COPY_TO" ]] || [[ -d "$BACKUP_COPY_TO" ]] || install -d -o "$SERVICE_USER" -g "$SERVICE_USER" -m 0750 "$BACKUP_COPY_TO"
   install -o root -g "$SERVICE_USER" -m 0750 "$(dirname "${BASH_SOURCE[0]}")/backup_data.sh" "$PREFIX/bin/backup_data.sh"
   BACKUP_PASS_FILE="$PREFIX/etc/armor.backup.passphrase"
   if [[ ! -f "$BACKUP_PASS_FILE" ]]; then
@@ -413,6 +501,9 @@ if [[ "$WITH_ADMIN" -eq 1 ]]; then
   # Owned by root and not writable by the service user: the unprivileged server must never be able to change what runs as root.
   install -m 0755 -o root -g root "$RELEASE_DIR/scripts/armor_admin_agent.py" "$PREFIX/bin/armor_admin_agent.py"
   install -m 0755 -o root -g root "$RELEASE_DIR/scripts/mqtt_identity.sh" "$PREFIX/bin/mqtt_identity.sh"
+  # The switch of the firewall that Studio has runs this one; its rules live in /etc/armor, which the unit of the helper may write.
+  [[ ! -f "$RELEASE_DIR/scripts/firewall_core.sh" ]] || install -m 0755 -o root -g root "$RELEASE_DIR/scripts/firewall_core.sh" "$PREFIX/bin/firewall_core.sh"
+  install -d -o root -g root -m 0750 /etc/armor
   # The token of the administration helper is read by systemd (as root) when it starts the server and the helper, and by nobody else: not by the group of the services either.
   if [[ ! -f "$PREFIX/etc/armor.admin.env" ]]; then
     ( umask 0177; printf 'ARMOR_ADMIN_TOKEN=%s\n' "$(head -c 48 /dev/urandom | base64 | tr -d '\n=+/' | head -c 40)" >"$PREFIX/etc/armor.admin.env" )
@@ -437,7 +528,7 @@ if [[ "$WITH_MAINT" -eq 1 ]]; then
   # (armor_mqtt_tls.sh is the optional encrypted door of the broker, port 8883; it does nothing until it is run.)
   # (armor_lan_cert.py is the local certificate authority the administration helper orders; off until its settings file enables it.)
   # (armor_update_bundle.py is the update from one signed file, without GitHub; it does nothing until armor.maint.env says ARMOR_MAINT_BUNDLE=1.)
-  for helper in armor_wireguard.sh armor_ddns.sh armor_mqtt_tls.sh armor_lan_cert.py armor_update_bundle.py; do [[ -f "$RELEASE_DIR/scripts/$helper" ]] && install -m 0755 -o root -g root "$RELEASE_DIR/scripts/$helper" "$PREFIX/bin/$helper"; done
+  for helper in armor_wireguard.sh armor_ddns.sh armor_mqtt_tls.sh armor_lan_cert.py armor_update_bundle.py restore_data.sh armor_doctor.py armor_dynsec.py firewall_core.sh; do [[ -f "$RELEASE_DIR/scripts/$helper" ]] && install -m 0755 -o root -g root "$RELEASE_DIR/scripts/$helper" "$PREFIX/bin/$helper"; done
   if [[ -f "$RELEASE_DIR/armor.project.json" ]]; then
     sed -n 's/^[[:space:]]*"version"[[:space:]]*:[[:space:]]*"\([0-9.]*\)".*/\1/p' "$RELEASE_DIR/armor.project.json" | head -1 >"$PREFIX/bin/VERSION" || true
     chmod 0644 "$PREFIX/bin/VERSION"
@@ -588,8 +679,8 @@ EOF
   MQTT_ENV_LINE="EnvironmentFile=$PREFIX/etc/armor.mqtt.env"
 fi
 
-PREVIOUS_RELEASE="$(readlink -f "$PREFIX/current" 2>/dev/null || true)"
 ln -sfn "$RELEASE" "$PREFIX/current.new" && mv -Tf "$PREFIX/current.new" "$PREFIX/current"
+SWITCHED=1
 
 HARDENING="NoNewPrivileges=true
 ProtectSystem=strict
@@ -871,12 +962,13 @@ Restart=on-failure
 RestartSec=3
 NoNewPrivileges=true
 ProtectSystem=strict
-ReadWritePaths=$PREFIX/etc /run
+ReadWritePaths=$PREFIX/etc /run -/etc/armor
 ProtectHome=true
 PrivateTmp=true
 ProtectKernelTunables=true
 ProtectKernelModules=true
-RestrictAddressFamilies=AF_UNIX
+# AF_NETLINK is how nft talks to the kernel (the switch of the firewall); no network connection is possible.
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
 LockPersonality=true
 MemoryMax=64M
 TasksMax=32
@@ -890,20 +982,27 @@ if [[ "$WITH_BACKUP" -eq 1 ]]; then
   # The watcher keeps its folder for its own user: the backup joins that group to copy what it knows of the network.
   BACKUP_GROUPS=""
   [[ "$WITH_NETWORK" -ne 1 ]] || BACKUP_GROUPS="SupplementaryGroups=$NETWORK_USER"
+  BACKUP_USER="$SERVICE_USER"; BACKUP_OUT="$PREFIX/backups"; BACKUP_ARGS="--keep $BACKUP_KEEP"; BACKUP_CAPS=""; BACKUP_WRITES=""
+  if [[ "$BACKUP_SETTINGS" == "on" ]]; then
+    # the settings hold files only root reads (and the accounts of the services): the backup runs as root, may read everything and nothing else, and writes where only root looks
+    BACKUP_USER="root"; BACKUP_OUT="$PREFIX/backups-settings"; BACKUP_ARGS="$BACKUP_ARGS --etc-dir $PREFIX/etc"; BACKUP_CAPS="CapabilityBoundingSet=CAP_DAC_READ_SEARCH"
+  fi
+  if [[ -n "$BACKUP_COPY_TO" ]]; then BACKUP_ARGS="$BACKUP_ARGS --copy-to $BACKUP_COPY_TO"; BACKUP_WRITES="$BACKUP_COPY_TO"; fi
   cat >/etc/systemd/system/armor-backup.service <<EOF
 [Unit]
 Description=A.R.M.O.R. encrypted backup of $PREFIX/data
 
 [Service]
 Type=oneshot
-User=$SERVICE_USER
-Group=$SERVICE_USER
+User=$BACKUP_USER
+Group=$BACKUP_USER
 $BACKUP_GROUPS
-ExecStart=$PREFIX/bin/backup_data.sh --data-dir $PREFIX/data --out-dir $PREFIX/backups --passphrase-file $PREFIX/etc/armor.backup.passphrase
+ExecStart=$PREFIX/bin/backup_data.sh --data-dir $PREFIX/data --out-dir $BACKUP_OUT --passphrase-file $PREFIX/etc/armor.backup.passphrase $BACKUP_ARGS
 MemoryMax=256M
 TasksMax=16
-ReadWritePaths=$PREFIX/backups
+ReadWritePaths=$BACKUP_OUT $BACKUP_WRITES
 $HARDENING
+$BACKUP_CAPS
 EOF
   cat >/etc/systemd/system/armor-backup.timer <<EOF
 [Unit]
@@ -962,6 +1061,7 @@ if [[ "$ok" -ne 1 ]]; then
   if rollback_current "$PREFIX" "$PREVIOUS_RELEASE"; then
     : >"$RELEASE/.armor-failed"   # "go back" from Studio never picks a release that did not come up
     say "the new release did not become healthy: going back to $PREVIOUS_RELEASE"
+    undo_upgrade; restart_all
     systemctl restart armor-server armor-studio || true
     [[ "$WITH_AI" -ne 1 ]] || systemctl restart armor-server-ai || true
     back=0
@@ -975,6 +1075,8 @@ if [[ "$ok" -ne 1 ]]; then
   fail "the services did not become healthy"
 fi
 
+DONE=1
+[[ -z "$SNAPSHOT" ]] || rm -rf -- "$SNAPSHOT"
 # Keep the four newest releases; older ones are moved aside, never deleted.
 mkdir -p "$PREFIX/releases-old"
 { ls -1dt "$PREFIX"/releases/*/ 2>/dev/null || true; } | tail -n +5 | while read -r old; do mv "$old" "$PREFIX/releases-old/" || true; done

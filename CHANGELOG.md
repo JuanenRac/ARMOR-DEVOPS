@@ -4,6 +4,34 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- **The certificate of the broker renews itself.** `armor_mqtt_tls.sh renew`, and a daily timer that `setup` adds from the installed copy (`--no-auto-renew` leaves it out).
+- `armor_doctor.py` warns about a certificate that ends within 30 days and fails on one that has ended, and on a daily backup that did not finish or is older than two days.
+- **The daily backup can carry the settings** (`--backup-settings on`, off unless given): secrets, broker accounts and certificate authorities, made as root into `backups-settings/`. `backup_data.sh --etc-dir` and `restore_data.sh --etc-to`.
+- `--backup-keep N` (14 unless given) and `--backup-copy-to DIR` for the daily backup. An installation that already has one keeps 14 archives from its next install on.
+- `mqtt_identity.sh bridge-scope NAME DEVICE...|all` narrows a bridge to its own devices.
+- The administration helper lists the daily backup among the services and says whether the broker keeps its accounts in the dynamic-security plugin.
+- The guide [Backups, restoring and going back](docs/RECOVERY.md) in eight languages.
+- The systemd bench installs every optional service, runs the backup and flips the switch of the host firewall.
+
+### Fixed
+
+- **An update or a second install copies the settings and the data aside first** (`backups-update/`, the 3 newest, root only; `ARMOR_MAINT_PRE_UPDATE_BACKUP=0` turns it off). Going back to the old program did not bring the data back and there was no copy.
+- **A second install that fails puts back** the voice, observation and network programs, the helper scripts and the units, not only `current`.
+- **Going back no longer trusts an empty copy**, and an archive that is refused leaves none behind: "go back" could delete the program that was installed.
+- **"Go back" for Studio no longer takes the server back with it**, nor the other way round.
+- A service that takes too long to restart is treated as not well, and the previous program is put back instead of the job ending half way.
+- A restart of the machine while the new helper was being watched left the update open for ever.
+- The dependencies of an updated server are installed as the service account and without running the scripts of the packages.
+- An update from Studio carries `restore_data.sh`, `armor_lan_cert.py`, `armor_doctor.py`, `armor_dynsec.py` and `firewall_core.sh`, and `deploy_cm5.sh` sends what the installer reads and passes its options on.
+- The switch of the host firewall in Studio works on an installed machine: the script is there and the unit of the helper may load the rules and write them (run the installer again to get it).
+- The account of a screen node can be made and removed from Studio, and `mqtt_identity.sh remove` takes it.
+- A broker kept in the dynamic-security plugin is no longer edited through the files it does not read: the helper answers `broker_uses_dynsec`.
+- The backup no longer fails because a file changed while it was read, and a failed one leaves no half archive.
+- A restore unpacks the whole archive before it moves the data, and is refused while the server runs.
+- The Docker installation passes the server the settings it reads (time zone, notifications, panel, evidence key and others).
+
 ### Changed
 
 - The test counts and figures of the README match what runs now.

@@ -6,7 +6,8 @@
 # (or the server) that is told to use mqtts:// and the certificate of the authority checks that the broker is the one of this installation. No Internet authority is involved.
 #
 #   armor_mqtt_tls.sh plan   [--name HOST]... [--ip ADDRESS]... [--no-detect] [--port 8883]   # what would be made; changes nothing
-#   sudo armor_mqtt_tls.sh setup [same options] [--force]                                      # the authority (once), the certificate of the broker, the 8883 listener, and the broker restarted
+#   sudo armor_mqtt_tls.sh setup [same options] [--force] [--no-auto-renew]                    # the authority (once), the certificate of the broker, the 8883 listener, and the broker restarted
+#   sudo armor_mqtt_tls.sh renew                                                               # the certificate of the broker again, with the same names, only when it ends within 30 days (what the daily timer runs)
 #   sudo armor_mqtt_tls.sh status                                                              # the authority, the certificate, the listener and whether the server uses it
 #   sudo armor_mqtt_tls.sh export-ca [--out FILE]                                              # the certificate of the authority (PEM, public) to paste into the nodes
 #   sudo armor_mqtt_tls.sh server-tls on|off                                                   # the server of this machine talks to the broker over TLS (on) or over the plain port (off)
@@ -15,12 +16,13 @@
 # The names and addresses the certificate vouches for are the ones of this machine (its host name, host name.local, localhost, 127.0.0.1 and its IPv4 addresses) plus every --name
 # and --ip. A node reaches the broker by one of them (mqtts://192.168.0.180:8883): when the address of the machine changes, run `setup` again (it makes a new broker certificate with
 # the same authority, so the nodes do not have to be touched).
+# `setup` from the installed copy ($PREFIX/bin/armor_mqtt_tls.sh) also adds a daily timer (armor-mqtt-renew) that runs `renew`; --no-auto-renew leaves it out or takes it away.
 #
 # The private key of the authority stays in $PREFIX/etc/mqtt-ca (0700, the key 0600, root only), never in a repository and never next to the broker; the broker only gets its own key.
 # The certificate of the broker lasts two years and is renewed by running `setup` again (it does so by itself when less than 30 days are left); the authority lasts ten years: its
 # certificate is the one pasted into the nodes, so it is not changed without a reason.
 # Settings from the environment (for tests and unusual installs): ARMOR_PREFIX (/opt/armor), ARMOR_MQTT_DIR (PREFIX/etc/mosquitto), ARMOR_MQTT_CA_DIR (PREFIX/etc/mqtt-ca),
-# ARMOR_MQTT_ENV_FILE (PREFIX/etc/armor.mqtt.env), ARMOR_SERVICE_USER (the owner of mosquitto.conf), ARMOR_MQTT_TLS_NOSYSTEMD=1 (do not touch systemd).
+# ARMOR_MQTT_ENV_FILE (PREFIX/etc/armor.mqtt.env), ARMOR_SERVICE_USER (the owner of mosquitto.conf), ARMOR_MQTT_TLS_NOSYSTEMD=1 (do not touch systemd), ARMOR_UNIT_DIR (/etc/systemd/system).
 # Nothing here has been run on the CM5.
 set -euo pipefail
 
@@ -29,7 +31,8 @@ MQ="${ARMOR_MQTT_DIR:-$PREFIX/etc/mosquitto}"
 CA_DIR="${ARMOR_MQTT_CA_DIR:-$PREFIX/etc/mqtt-ca}"
 ENV_FILE="${ARMOR_MQTT_ENV_FILE:-$PREFIX/etc/armor.mqtt.env}"
 NOSYSTEMD="${ARMOR_MQTT_TLS_NOSYSTEMD:-0}"
-PORT="8883"; NAMES=(); IPS=(); DETECT=1; FORCE=0; FORGET_CA=0; OUT=""
+PORT="8883"; NAMES=(); IPS=(); DETECT=1; FORCE=0; FORGET_CA=0; OUT=""; AUTO_RENEW=1
+UNIT_DIR="${ARMOR_UNIT_DIR:-/etc/systemd/system}"
 CA_DAYS=3650; CERT_DAYS=730; RENEW_DAYS=30
 
 fail() { echo "armor_mqtt_tls: $*" >&2; exit 2; }
@@ -45,7 +48,7 @@ valid_ipv4() {
 valid_ipv6() { [[ "$1" =~ ^[0-9A-Fa-f:]{2,39}$ && "$1" == *:* ]]; }
 
 COMMAND="${1:-}"
-[[ -n "$COMMAND" ]] || fail "usage: armor_mqtt_tls.sh plan|setup|status|export-ca|server-tls|remove [options]  (see the header of the script)"
+[[ -n "$COMMAND" ]] || fail "usage: armor_mqtt_tls.sh plan|setup|renew|status|export-ca|server-tls|remove [options]  (see the header of the script)"
 shift
 SERVER_TLS=""
 if [[ "$COMMAND" == server-tls ]]; then
@@ -58,10 +61,11 @@ while [[ $# -gt 0 ]]; do
     --no-detect) DETECT=0; shift ;;
     --port) valid_port "${2:-}" || fail "--port wants a TCP port number"; PORT="$((10#$2))"; shift 2 ;;
     --force) FORCE=1; shift ;;
+    --no-auto-renew) AUTO_RENEW=0; shift ;;
     --forget-ca) FORGET_CA=1; shift ;;
     --out) OUT="${2:-}"; [[ -n "$OUT" ]] || fail "--out wants a file name"; shift 2 ;;
     --prefix) PREFIX="${2:-}"; MQ="${ARMOR_MQTT_DIR:-$PREFIX/etc/mosquitto}"; CA_DIR="${ARMOR_MQTT_CA_DIR:-$PREFIX/etc/mqtt-ca}"; ENV_FILE="${ARMOR_MQTT_ENV_FILE:-$PREFIX/etc/armor.mqtt.env}"; shift 2 ;;
-    -h|--help) sed -n '2,26p' "${BASH_SOURCE[0]}"; exit 0 ;;
+    -h|--help) sed -n '2,28p' "${BASH_SOURCE[0]}"; exit 0 ;;
     *) fail "unknown option: $1" ;;
   esac
 done
@@ -191,6 +195,43 @@ write_listener() {
   fi
 }
 
+# ---- the renewal ----------------------------------------------------------------------------------------------------------------------
+
+remove_renew_timer() {
+  [[ -f "$UNIT_DIR/armor-mqtt-renew.timer" ]] || return 0
+  [[ "$NOSYSTEMD" == 1 ]] || systemctl disable --now armor-mqtt-renew.timer >/dev/null 2>&1 || true
+  rm -f "$UNIT_DIR/armor-mqtt-renew.timer" "$UNIT_DIR/armor-mqtt-renew.service"
+  [[ "$NOSYSTEMD" == 1 ]] || systemctl daemon-reload || true
+}
+# The timer runs as root, so it only ever runs the installed copy, which only root can change.
+install_renew_timer() {
+  local script="$PREFIX/bin/armor_mqtt_tls.sh"
+  if [[ "$AUTO_RENEW" -ne 1 ]]; then remove_renew_timer; say "no automatic renewal (--no-auto-renew): run setup again before the certificate ends"; return 0; fi
+  if [[ ! -f "$script" || ! -d "$UNIT_DIR" ]]; then say "no automatic renewal: $script is not installed (install_cm5.sh --with-maintenance); run setup again before the certificate ends"; return 0; fi
+  cat >"$UNIT_DIR/armor-mqtt-renew.service" <<EOF
+[Unit]
+Description=A.R.M.O.R. renewal of the certificate of the MQTT broker
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash $script renew --prefix $PREFIX
+EOF
+  cat >"$UNIT_DIR/armor-mqtt-renew.timer" <<EOF
+[Unit]
+Description=Daily check of the certificate of the A.R.M.O.R. broker
+
+[Timer]
+OnCalendar=daily
+RandomizedDelaySec=3600
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+  if [[ "$NOSYSTEMD" != 1 ]]; then systemctl daemon-reload && systemctl enable --now armor-mqtt-renew.timer >/dev/null || say "the renewal timer could not be started"; fi
+  say "the certificate is renewed by itself when less than $RENEW_DAYS days are left (armor-mqtt-renew.timer)"
+}
+
 # ---- the server of this machine -----------------------------------------------------------------------------------------------------------
 
 server_url() { sed -n 's/^ARMOR_MQTT_URL=//p' "$ENV_FILE" 2>/dev/null | head -n1 || true; }
@@ -219,10 +260,27 @@ case "$COMMAND" in
     if [[ "$FORCE" -eq 0 ]] && broker_cert_ok; then say "the certificate of the broker is still good: kept"; else make_broker_cert "$user"; say "made the certificate of the broker"; fi
     write_listener "$user"
     restart_broker
+    install_renew_timer
     say "port $PORT is open for TLS; the plain port was not touched"
     say "the certificate vouches for:"; wanted_names | sed 's/^/  /'
     say "next: sudo $0 export-ca    (paste it in the panel of each node, Broker page, with mqtts://ADDRESS:$PORT)"
     say "if the host firewall is used (firewall_core.sh), it only knows the plain port: allow $PORT/tcp from the field network yourself"
+    ;;
+
+  renew)
+    need_root; need_openssl
+    [[ "$(date +%Y)" -ge 2024 ]] || fail "the clock of this machine is not set: a certificate made now would have the wrong dates"
+    [[ -f "$CA_DIR/ca.key" && -f "$TLS_DIR/server.pem" && -f "$CONF_FILE" ]] || fail "the encrypted door is not set up: run  sudo $0 setup  first"
+    # the names it vouches for now stay (they may have been given by hand), and the ones the machine has today are added
+    while IFS= read -r line; do
+      case "$line" in DNS:*) NAMES+=("${line#DNS:}") ;; IP:*) IPS+=("${line#IP:}") ;; esac
+    done < <(cert_names "$TLS_DIR/server.pem")
+    if broker_cert_ok; then say "the certificate of the broker is still good: kept"; exit 0; fi
+    sans="$(wanted_names)"
+    openssl_files "$sans"
+    make_broker_cert "$(service_user)"
+    restart_broker
+    say "renewed the certificate of the broker (same authority: the nodes are not touched)"
     ;;
 
   status)
@@ -277,6 +335,7 @@ case "$COMMAND" in
 
   remove)
     need_root
+    remove_renew_timer
     if [[ -f "$ENV_FILE" ]] && grep -q '^ARMOR_MQTT_CA_FILE=' "$ENV_FILE"; then bash "$0" server-tls off --prefix "$PREFIX"; fi
     stamp="$(date +%s)"
     [[ ! -f "$CONF_FILE" ]] || mv "$CONF_FILE" "$CONF_FILE.removed.$stamp"

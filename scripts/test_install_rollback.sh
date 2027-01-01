@@ -53,6 +53,32 @@ check test -z "$(grep -E "releases/|backups/" <<<"$listing")"
 check grep -q 'backup_before_own_users "\$PREFIX"' "$HERE/install_cm5.sh"
 check test "$(grep -n 'backup_before_own_users "\$PREFIX"' "$HERE/install_cm5.sh" | head -1 | cut -d: -f1)" -lt "$(grep -n 'creating system user \$own' "$HERE/install_cm5.sh" | head -1 | cut -d: -f1)"
 
+# the copy of the settings and the data before an upgrade: only when there is something installed, without the recordings, the newest ones kept
+lib backup_before_upgrade "$WORK/q" 20300101-000000 2 >/dev/null; check test $? -eq 1
+ln -sfn "$WORK/q/releases/x" "$WORK/q/current"
+mkdir -p "$WORK/q/data/media"; echo clip >"$WORK/q/data/media/clip.bin"
+for stamp in 20300101-000000 20300102-000000 20300103-000000; do made="$(lib backup_before_upgrade "$WORK/q" "$stamp" 2)"; check test $? -eq 0; done
+check test "$made" = "$WORK/q/backups-update/before-update-20300103-000000.tar.gz"
+check test "$(stat -c %a "$made" 2>/dev/null)" = "600"
+check test "$(ls "$WORK/q/backups-update" 2>/dev/null | wc -l)" -eq 2
+listing="$(tar -tzf "$made" 2>/dev/null)"
+check grep -q "data/sub/users.json" <<<"$listing"
+check test -z "$(grep "media/clip" <<<"$listing")"
+# what an upgrade replaces besides `current` goes back as it was, and a unit it made goes away
+mkdir -p "$WORK/s/p/voice" "$WORK/s/p/bin" "$WORK/s/units"
+echo old >"$WORK/s/p/voice/program"; echo old >"$WORK/s/p/bin/helper"; echo old >"$WORK/s/units/armor-voice.service"
+lib snapshot_install "$WORK/s/p" "$WORK/s/units" "$WORK/s/saved" >/dev/null; check test $? -eq 0
+echo new >"$WORK/s/p/voice/program"; echo new >"$WORK/s/p/bin/helper"; echo new >"$WORK/s/units/armor-voice.service"; echo new >"$WORK/s/units/armor-new.service"
+mkdir -p "$WORK/s/p/ai"; echo new >"$WORK/s/p/ai/program"
+lib restore_install "$WORK/s/p" "$WORK/s/units" "$WORK/s/saved" >/dev/null; check test $? -eq 0
+check test "$(cat "$WORK/s/p/voice/program")" = old
+check test "$(cat "$WORK/s/p/bin/helper")" = old
+check test "$(cat "$WORK/s/units/armor-voice.service")" = old
+check test ! -e "$WORK/s/units/armor-new.service"
+check test ! -e "$WORK/s/p/ai"
+check grep -q 'undo_upgrade; restart_all' "$HERE/install_cm5.sh"
+check grep -q 'trap on_exit EXIT' "$HERE/install_cm5.sh"
+
 echo "$CHECKS checks, $FAILED failures"
 if [[ "$FAILED" -ne 0 ]]; then exit 1; fi
 echo "ARMOR_DEVOPS_INSTALL_ROLLBACK=PASS"

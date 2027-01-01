@@ -189,8 +189,8 @@ EOF
     [[ "$STATE" == "on" ]] && kept+=("--field-http")
     if (( DRY_RUN )); then exec "$0" print "${kept[@]}"; fi
     need_root
-    extra=(); [[ -f "/etc/systemd/system/$UNIT.service" ]] && extra=(--persist)
-    exec "$0" apply "${kept[@]}" "${extra[@]+"${extra[@]}"}"
+    # The boot unit, when there is one, loads the same file this rewrites: it is not written again (the admin agent cannot write units).
+    exec "$0" apply "${kept[@]}"
     ;;
   status) need_nft; nft list table inet "$TABLE" ;;
   *) fail "unknown command '$COMMAND' (print, check, apply, confirm, revert, field-http, status)" ;;
