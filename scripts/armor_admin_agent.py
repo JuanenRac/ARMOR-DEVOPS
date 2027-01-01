@@ -35,6 +35,7 @@ import sys
 import threading
 import tempfile
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 PREFIX = Path(os.environ.get("ARMOR_PREFIX", "/opt/armor"))
@@ -221,9 +222,9 @@ def service_action(service_id: str, action: str) -> dict[str, object]:
 ENV_MASK = "********"
 ENV_SECRET_KEY = re.compile(r"(PASSWORD|SECRET|TOKEN|KEY|PASS|WEBHOOK_ID)", re.IGNORECASE)
 # a line that names a value: `KEY=value`, also behind `export`, commented out or with spaces around the `=`
-ENV_LINE = re.compile(r"^(\s*(?:#+[ \t]*)?(?:export[ \t]+)?)([A-Za-z_][A-Za-z0-9_]*)([ \t]*=[ \t]*)(.*?)(\r?)$")
+ENV_LINE = re.compile(r"^(\s*(?:#+[ \t]*)?(?:export[ \t]+)?)([A-Za-z_][A-Za-z0-9_]*)([ \t]*=[ \t]*)((?:[^ \t\n].*?)??)(\r?)$")    # a value never starts with a space: the spaces are the `=`'s alone, so no long run is read twice
 # everything between `://` and the last `@` before the next address of the value: the login, whatever characters it has
-ENV_AUTHORITY = re.compile(r"://((?:(?!://)\S)*)@")
+ENV_SPACE = re.compile(r"\s")    # cut and searched without a pattern that goes back over the text: see login_end
 ENV_QUERY = re.compile(r"([?&](?:token|key|secret|password|pass)=)[^&\s]+", re.IGNORECASE)
 ENVENV_QUERY_EDITED = re.compile(r"([?&])(token|key|secret|password|pass)=\*\*\*", re.IGNORECASE)
 
@@ -235,31 +236,44 @@ def hidden_authority(login: str) -> str | None:
     return None if not login or "/" in login or "?" in login or "#" in login else "***"
 
 
+def login_end(part: str) -> int:
+    """Where the login of the text that follows a `://` ends: its last `@` before the first space, or -1."""
+    space = ENV_SPACE.search(part)
+    return part.rfind("@", 0, space.start() if space else len(part))
+
+
+def replace_logins(value: str, shown: Callable[[str], str | None]) -> str:
+    """`value` with the login of each address replaced by what `shown` gives for it; None leaves it as it is."""
+    head, *parts = value.split("://")
+    out = [head]
+    for part in parts:
+        end = login_end(part)
+        new = None if end < 0 else shown(part[:end])
+        out.append(part if new is None else new + part[end:])
+    return "://".join(out)
+
+
 def hide_login(value: str) -> str:
     """An address that carries a login without the secret; any other value as it is."""
-    def authority(match: re.Match[str]) -> str:
-        hidden = hidden_authority(match.group(1))
-        return match.group(0) if hidden is None else f"://{hidden}@"
-
-    return ENV_QUERY.sub(lambda m: m.group(1) + "***", ENV_AUTHORITY.sub(authority, value))
+    return ENV_QUERY.sub(lambda m: m.group(1) + "***", replace_logins(value, hidden_authority))
 
 
 def restore_login(edited: str, before: str) -> str:
-    logins = [login for login in ENV_AUTHORITY.findall(before) if hidden_authority(login) is not None]
+    found = (part[:end] for part in before.split("://")[1:] if (end := login_end(part)) >= 0)
+    logins = [login for login in found if hidden_authority(login) is not None]
     used: set[int] = set()
 
-    def authority(match: re.Match[str]) -> str:
-        shown = match.group(1)
+    def authority(shown: str) -> str | None:
         if shown != "***" and not shown.endswith(":***"):
-            return match.group(0)
+            return None
         # the one of the same user name first, each original only once
         for index, login in enumerate(logins):
             if index not in used and hidden_authority(login) == shown:
                 used.add(index)
-                return f"://{login}@"
-        return match.group(0)
+                return login
+        return None
 
-    out = ENV_AUTHORITY.sub(authority, edited)
+    out = replace_logins(edited, authority)
 
     def query(match: re.Match[str]) -> str:
         original = re.search(r"[?&]" + re.escape(match.group(2)) + r"=([^&\s]+)", before, re.IGNORECASE)

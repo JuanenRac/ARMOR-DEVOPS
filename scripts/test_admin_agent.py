@@ -459,6 +459,24 @@ class AgentTest(unittest.TestCase):
             got = self.agent.unmask_env(case["edited"], case["current"])
             self.assertEqual(got, {"missing": case["missing"]} if "missing" in case else {"content": case["content"]}, case["name"])
 
+    def test_the_patterns_of_an_env_file_take_no_longer_for_a_long_run(self) -> None:
+        # a run of spaces that ends where the pattern cannot: read once, not once for each of its characters (which took minutes)
+        start = time.monotonic()
+        self.assertIsNone(self.agent.ENV_LINE.match("A=" + "\t" * 60000 + "\n\n"))
+        for value in ("://!" * 20000, "://" + "a" * 100000, "x://" + "@" * 100000, "A=" + " " * 100000 + "x"):
+            self.agent.mask_env(value)
+            self.agent.unmask_env(value, value)
+        self.assertLess(time.monotonic() - start, 10)
+
+    def test_the_value_and_the_login_of_a_line_are_cut_where_they_were(self) -> None:
+        for line, groups in (("A=", ("A", "=", "", "")), ("A=\r", ("A", "=", "", "\r")), ("A = \t x y \r", ("A", " = \t ", "x y ", "\r")), ("A=\r\r", ("A", "=", "\r", "\r")), ("# export A=1", ("A", "=", "1", ""))):
+            self.assertEqual(self.agent.ENV_LINE.match(line).groups()[1:], groups, repr(line))
+        for bad in ("1A=2", "A B=2", "=2", "plain"):
+            self.assertIsNone(self.agent.ENV_LINE.match(bad), bad)
+        for value, shown in (("mqtt://u:p@h", "mqtt://u:***@h"), ("a://u:p@q@h b@c", "a://u:***@h b@c"), ("a://t@h,b://u:p@i", "a://***@h,b://u:***@i"), ("a://b://u:p@h", "a://b://u:***@h"), ("a:///u:p@h", "a:///u:***@h"),
+                             ("https://h/@me", "https://h/@me"), ("://@h", "://@h"), ("mqtt://h me@x", "mqtt://h me@x"), ("u:p@h", "u:p@h")):
+            self.assertEqual(self.agent.hide_login(value), shown, value)
+
     def test_totp_follows_rfc_6238(self) -> None:
         vector_key = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"                     # "12345678901234567890", the vector_key of the RFC
         self.assertEqual(self.agent.totp_code(vector_key, 59 // 30), "287082")
